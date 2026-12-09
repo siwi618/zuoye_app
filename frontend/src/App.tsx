@@ -5,6 +5,9 @@ import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
 import { SignIn } from '@/pages/SignIn'
 import { SignUp } from '@/pages/SignUp'
+import { ForgotPassword } from '@/pages/ForgotPassword'
+import { ResetPassword } from '@/pages/ResetPassword'
+import { Connect } from '@/pages/Connect'
 import { Dashboard } from '@/pages/Dashboard'
 import { BrowseRequests } from '@/pages/BrowseRequests'
 import { NewRequest } from '@/pages/NewRequest'
@@ -54,8 +57,12 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<SignIn />} />
         <Route path="/signup" element={<SignUp />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         <Route element={<ProtectedRoute />}>
+          {/* Sign in to a partner page (play.studycoral.com) with this account. */}
+          <Route path="/connect" element={<Connect />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/requests" element={<BrowseRequests />} />

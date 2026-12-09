@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ArrowRight, Languages, Lock, Mail, UserRound } from 'lucide-react'
@@ -9,10 +9,12 @@ import { Label } from '@/components/ui/label'
 import { AuthShell } from '@/components/AuthShell'
 import { supabase } from '@/api/supabase'
 import { checkDisplayName } from '@/api/client'
+import { returnPath } from '@/lib/authReturn'
 
 export function SignUp() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -21,6 +23,7 @@ export function SignUp() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
+    const to = returnPath(location.state)
     try {
       if (!(await checkDisplayName(displayName))) {
         throw new Error(t('auth.displayNameRejected'))
@@ -28,16 +31,25 @@ export function SignUp() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { display_name: displayName } },
+        options: {
+          data: { display_name: displayName },
+          // Came here on the way to somewhere (e.g. /connect): the confirmation link goes back there.
+          ...(to !== '/' && { emailRedirectTo: `${window.location.origin}${to}` }),
+        },
       })
       if (error) throw error
 
-      if (data.session) {
+      // An email that is already registered gets no error (so addresses can't be probed),
+      // just a user without identities, and no confirmation email will come.
+      if (data.user && data.user.identities?.length === 0) {
+        toast.error(t('auth.alreadyRegistered'))
+        navigate('/login', { replace: true, state: location.state })
+      } else if (data.session) {
         toast.success(t('auth.welcome'))
-        navigate('/', { replace: true })
+        navigate(to, { replace: true })
       } else {
         toast.success(t('auth.checkEmail'))
-        navigate('/login', { replace: true })
+        navigate('/login', { replace: true, state: location.state })
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('auth.signUpFailed')
@@ -113,7 +125,7 @@ export function SignUp() {
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
             {t('auth.haveAccount')}{' '}
-            <Link to="/login" className="font-medium text-primary hover:underline">
+            <Link to="/login" state={location.state} className="font-medium text-primary hover:underline">
               {t('auth.signIn')}
             </Link>
           </span>

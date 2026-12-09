@@ -2,7 +2,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import feedback, forum, guide, health, literature, me, media, moderation, requests
+from app.routers import (
+    connect,
+    feedback,
+    forum,
+    guide,
+    health,
+    literature,
+    me,
+    media,
+    moderation,
+    requests,
+)
 
 
 def create_app() -> FastAPI:
@@ -31,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(media.router)
     app.include_router(moderation.router)
     app.include_router(moderation.internal_router)
+    app.include_router(connect.router)
 
     return app
 

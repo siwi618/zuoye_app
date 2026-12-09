@@ -8,10 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AuthShell } from '@/components/AuthShell'
 import { supabase } from '@/api/supabase'
-
-interface LocationState {
-  from?: { pathname?: string }
-}
+import { returnPath } from '@/lib/authReturn'
 
 export function SignIn() {
   const { t, i18n } = useTranslation()
@@ -28,9 +25,7 @@ export function SignIn() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
       toast.success(t('auth.welcomeBack'))
-      const state = location.state as LocationState | null
-      const to = state?.from?.pathname ?? '/'
-      navigate(to, { replace: true })
+      navigate(returnPath(location.state), { replace: true })
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('auth.signInFailed')
       toast.error(msg)
@@ -65,7 +60,15 @@ export function SignIn() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">{t('auth.password')}</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">{t('auth.password')}</Label>
+              <Link
+                to="/forgot-password"
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
+                {t('auth.forgotLink')}
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -89,7 +92,7 @@ export function SignIn() {
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
             {t('auth.noAccount')}{' '}
-            <Link to="/signup" className="font-medium text-primary hover:underline">
+            <Link to="/signup" state={location.state} className="font-medium text-primary hover:underline">
               {t('auth.signUp')}
             </Link>
           </span>
