@@ -37,11 +37,15 @@ export function SignUp() {
           ...(to !== '/' && { emailRedirectTo: `${window.location.origin}${to}` }),
         },
       })
-      if (error) throw error
+      // An email that is already registered comes back one of two ways, depending on the
+      // project's email settings: an explicit user_already_exists error (what studycoral.com
+      // gets), or no error and a user without identities (so addresses can't be probed).
+      const alreadyRegistered =
+        error?.code === 'user_already_exists' ||
+        (!error && data.user && data.user.identities?.length === 0)
+      if (error && !alreadyRegistered) throw error
 
-      // An email that is already registered gets no error (so addresses can't be probed),
-      // just a user without identities, and no confirmation email will come.
-      if (data.user && data.user.identities?.length === 0) {
+      if (alreadyRegistered) {
         toast.error(t('auth.alreadyRegistered'))
         navigate('/login', { replace: true, state: location.state })
       } else if (data.session) {
