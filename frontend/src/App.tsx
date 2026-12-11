@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
@@ -16,8 +16,7 @@ import { Profile } from '@/pages/Profile'
 import { Badges } from '@/pages/Badges'
 import { Leaderboard } from '@/pages/Leaderboard'
 import { Forum } from '@/pages/Forum'
-import { MyRequests } from '@/pages/MyRequests'
-import { MyTasks } from '@/pages/MyTasks'
+import { Mine } from '@/pages/Mine'
 import { NewPost } from '@/pages/NewPost'
 import { PostDetail } from '@/pages/PostDetail'
 import { ToolShell } from '@/components/tools/ToolShell'
@@ -35,6 +34,7 @@ const Literature = lazy(() =>
 const LiteratureDevice = lazy(() =>
   import('@/pages/tools/LiteratureDevice').then((m) => ({ default: m.LiteratureDevice })),
 )
+const Cas = lazy(() => import('@/pages/Cas').then((m) => ({ default: m.Cas })))
 const Council = lazy(() => import('@/pages/Council').then((m) => ({ default: m.Council })))
 const Guide = lazy(() => import('@/pages/tools/Guide').then((m) => ({ default: m.Guide })))
 const GuideEvent = lazy(() =>
@@ -50,6 +50,17 @@ const later = (page: ReactNode) => (
     {page}
   </Suspense>
 )
+
+// 我的请求 and 我的接单 became one page (/mine) in 2026-12; old links, with their ?tab=history,
+// still land on the right tab.
+function ToMine({ tasks }: { tasks?: boolean }) {
+  const [params] = useSearchParams()
+  const next = new URLSearchParams()
+  if (tasks) next.set('tab', 'tasks')
+  if (params.get('tab') === 'history') next.set('list', 'history')
+  const q = next.toString()
+  return <Navigate to={q ? `/mine?${q}` : '/mine'} replace />
+}
 
 export default function App() {
   return (
@@ -68,10 +79,11 @@ export default function App() {
             <Route path="/requests" element={<BrowseRequests />} />
             <Route path="/requests/new" element={<NewRequest />} />
             <Route path="/requests/:id" element={<RequestDetail />} />
-            <Route path="/my-tasks" element={<MyTasks />} />
-            <Route path="/my-requests" element={<MyRequests />} />
+            <Route path="/mine" element={<Mine />} />
+            <Route path="/my-tasks" element={<ToMine tasks />} />
+            <Route path="/my-requests" element={<ToMine />} />
             {/* The old global history page now lives in My Tasks. */}
-            <Route path="/history" element={<Navigate to="/my-tasks?tab=history" replace />} />
+            <Route path="/history" element={<Navigate to="/mine?tab=tasks&list=history" replace />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/badges" element={<Badges />} />
             <Route path="/forum" element={<Forum />} />
@@ -89,6 +101,7 @@ export default function App() {
             <Route path="/tools/guide" element={later(<Guide />)} />
             <Route path="/tools/guide/:id" element={later(<GuideEvent />)} />
             <Route path="/leaderboard" element={<Leaderboard />} />
+            <Route path="/cas" element={later(<Cas />)} />
             <Route path="/council" element={later(<Council />)} />
           </Route>
         </Route>

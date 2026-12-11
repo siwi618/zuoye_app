@@ -8,6 +8,8 @@ export const zh: Translations = {
   nav: {
     myRequests: '我的请求',
     myTasks: '我的接单',
+    mine: '我的请求与接单',
+    cas: 'CAS',
     dashboard: '主页',
     browse: '浏览请求',
     forum: '讨论区',
@@ -18,6 +20,15 @@ export const zh: Translations = {
     badges: '勋章墙',
     newBadge: '有新勋章',
     signOut: '退出登录',
+  },
+  cas: {
+    title: 'CAS',
+    subtitle: '校内社团和世界旅途，大家的 CAS 成果都在这里。',
+    tabs: { clubs: '校内社团', journeys: '世界旅途' },
+    soon: {
+      clubs: '社团即将上线：社长可以在这里招新、宣传、打理自己的社团。',
+      journeys: '即将上线：海南种树、敦煌种树、贵州支教……学校的 CAS 经历都会记在这里。',
+    },
   },
   council: {
     title: '学生会',

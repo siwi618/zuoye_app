@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, Handshake } from 'lucide-react'
@@ -5,12 +6,14 @@ import { Button } from '@/components/ui/button'
 import { TabbedRequestList } from '@/components/TabbedRequestList'
 
 // Requests the current user accepted as helper: in progress, or completed.
-export function MyTasks() {
+// Shown inside 我的请求与接单 (pages/Mine.tsx), which passes its title and switcher.
+export function MyTasks({ title, switcher }: { title?: string; switcher?: ReactNode }) {
   const { t } = useTranslation()
 
   return (
     <TabbedRequestList
-      title={t('nav.myTasks')}
+      title={title ?? t('nav.myTasks')}
+      switcher={switcher}
       ongoing={{
         label: t('dashboard.tabOngoing'),
         subtitle: t('dashboard.myTasksSubtitle'),

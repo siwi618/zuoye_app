@@ -30,21 +30,24 @@ export interface RequestTab {
 
 // Shared layout for My Requests and My Tasks: an "in progress" tab and a
 // "history" tab, with subject / grade filters. The tab lives in the URL
-// (?tab=history) so it survives back/forward and can be linked to.
+// (?list=history) so it survives back/forward and can be linked to; other
+// parameters (the page's own ?tab=) are kept. `switcher` goes above the tabs.
 export function TabbedRequestList({
   title,
   action,
+  switcher,
   ongoing,
   history,
 }: {
   title: string
   action?: ReactNode
+  switcher?: ReactNode
   ongoing: RequestTab
   history: RequestTab
 }) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const isHistory = params.get('tab') === 'history'
+  const isHistory = params.get('list') === 'history'
   const tab = isHistory ? history : ongoing
   const [category, setCategory] = useState<string>(ANY)
   const listParams = tab.categories?.find((c) => c.key === category)?.params ?? tab.params
@@ -75,6 +78,7 @@ export function TabbedRequestList({
       </header>
 
       <div className="space-y-3 rounded-2xl border border-border/60 bg-card/70 p-3 shadow-soft backdrop-blur">
+        {switcher}
         <div className="flex flex-wrap gap-2">
           {[
             { key: 'ongoing', label: ongoing.label, active: !isHistory },
@@ -84,7 +88,12 @@ export function TabbedRequestList({
               key={item.key}
               type="button"
               onClick={() => {
-                setParams(item.key === 'history' ? { tab: 'history' } : {})
+                setParams((p) => {
+                  const next = new URLSearchParams(p)
+                  if (item.key === 'history') next.set('list', 'history')
+                  else next.delete('list')
+                  return next
+                })
                 setCategory(ANY)
               }}
               className={cn(

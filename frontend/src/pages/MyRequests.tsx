@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, FileText, Plus } from 'lucide-react'
@@ -5,12 +6,14 @@ import { Button } from '@/components/ui/button'
 import { TabbedRequestList } from '@/components/TabbedRequestList'
 
 // Requests the current user posted: waiting / in progress, or completed.
-export function MyRequests() {
+// Shown inside 我的请求与接单 (pages/Mine.tsx), which passes its title and switcher.
+export function MyRequests({ title, switcher }: { title?: string; switcher?: ReactNode }) {
   const { t } = useTranslation()
 
   return (
     <TabbedRequestList
-      title={t('nav.myRequests')}
+      title={title ?? t('nav.myRequests')}
+      switcher={switcher}
       action={
         <Link to="/requests/new">
           <Button>

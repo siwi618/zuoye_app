@@ -6,6 +6,8 @@ export const en = {
   nav: {
     myRequests: 'My Requests',
     myTasks: 'My Tasks',
+    mine: 'My Requests & Tasks',
+    cas: 'CAS',
     dashboard: 'Dashboard',
     browse: 'Browse Requests',
     tools: 'Toolbox',
@@ -16,6 +18,16 @@ export const en = {
     badges: 'Badges',
     newBadge: 'New badge',
     signOut: 'Sign out',
+  },
+  cas: {
+    title: 'CAS',
+    subtitle: "School clubs and journeys around the world: everyone's CAS work, in one place.",
+    tabs: { clubs: 'School clubs', journeys: 'Journeys' },
+    soon: {
+      clubs: 'Clubs are coming soon: presidents will recruit, promote and run their clubs here.',
+      journeys:
+        "Coming soon: planting trees in Hainan and Dunhuang, teaching in Guizhou… the school's CAS trips will be recorded here.",
+    },
   },
   council: {
     title: 'Student council',

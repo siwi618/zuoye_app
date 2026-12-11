@@ -164,7 +164,7 @@ export function RequestDetail() {
       toast.success(t('request.deleted'))
       queryClient.removeQueries({ queryKey: ['request', id] })
       void queryClient.invalidateQueries({ queryKey: ['requests'] })
-      navigate('/my-requests', { replace: true })
+      navigate('/mine', { replace: true })
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : t('common.error')),
   })

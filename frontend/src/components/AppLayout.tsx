@@ -39,6 +39,17 @@ export function AppLayout() {
   const newBadges = useHasNewBadges()
   // 「学生会」 shows after 排行榜 only for the student council (migration 0034).
   const onCouncil = !!useCouncil(!!user).data?.role
+  // One list for the desktop bar and the phone row below it.
+  const navItems: { to: string; label: string; end?: boolean }[] = [
+    { to: '/', label: t('nav.dashboard'), end: true },
+    { to: '/requests', label: t('nav.browse') },
+    { to: '/mine', label: t('nav.mine') },
+    { to: '/forum', label: t('nav.forum') },
+    { to: '/tools', label: t('nav.tools') },
+    { to: '/cas', label: t('nav.cas') },
+    { to: '/leaderboard', label: t('nav.leaderboard') },
+    ...(onCouncil ? [{ to: '/council', label: t('nav.council') }] : []),
+  ]
   const initials = (user?.user_metadata?.display_name ?? user?.email ?? '?')
     .toString()
     .trim()
@@ -54,16 +65,7 @@ export function AppLayout() {
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex">
-            {[
-              { to: '/', label: t('nav.dashboard'), end: true },
-              { to: '/requests', label: t('nav.browse') },
-              { to: '/my-requests', label: t('nav.myRequests') },
-              { to: '/my-tasks', label: t('nav.myTasks') },
-              { to: '/forum', label: t('nav.forum') },
-              { to: '/tools', label: t('nav.tools') },
-              { to: '/leaderboard', label: t('nav.leaderboard') },
-              ...(onCouncil ? [{ to: '/council', label: t('nav.council') }] : []),
-            ].map((item) => (
+            {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -149,16 +151,7 @@ export function AppLayout() {
 
         {/* mobile nav row */}
         <nav className="flex items-center gap-1 overflow-x-auto border-t border-border/60 px-3 py-2 lg:hidden">
-          {[
-            { to: '/', label: t('nav.dashboard'), end: true },
-            { to: '/requests', label: t('nav.browse') },
-            { to: '/my-requests', label: t('nav.myRequests') },
-            { to: '/my-tasks', label: t('nav.myTasks') },
-            { to: '/forum', label: t('nav.forum') },
-            { to: '/tools', label: t('nav.tools') },
-            { to: '/leaderboard', label: t('nav.leaderboard') },
-            ...(onCouncil ? [{ to: '/council', label: t('nav.council') }] : []),
-          ].map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
