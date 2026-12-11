@@ -121,16 +121,17 @@ async function runCasReminder(env: Env): Promise<void> {
   if (!r?.email) return
   const days = Math.floor((Date.now() - Date.parse(r.oldest)) / 86_400_000)
   const link = 'https://studycoral.com/cas?tab=manage'
-  const subject = `Coral Study：有 ${r.waiting} 个社团申请等你审批`
+  const apps = r.waiting === 1 ? '1 club application is' : `${r.waiting} club applications are`
+  const subject = `Coral Study: ${apps} waiting for your approval`
   const text =
-    `${r.display_name}，你好：\n\nCoral Study 上有 ${r.waiting} 个创建社团的申请在等你审批，` +
-    `最早的一个已经等了 ${days} 天。\n\n去审批：${link}\n\n` +
-    `（只要还有申请等满 3 天，每天早上 8 点会提醒一次。）`
+    `Hi ${r.display_name},\n\n${apps} waiting for your approval on Coral Study; ` +
+    `the oldest has waited ${days} days.\n\nReview them: ${link}\n\n` +
+    `(While any application has waited 3 days or more, this reminder comes every morning at 8:00.)`
   const html =
-    `<p>${escapeHtml(r.display_name)}，你好：</p>` +
-    `<p>Coral Study 上有 <b>${r.waiting}</b> 个创建社团的申请在等你审批，最早的一个已经等了 <b>${days}</b> 天。</p>` +
-    `<p><a href="${link}">去「社团管理」审批</a></p>` +
-    `<p style="color:#888;font-size:13px">只要还有申请等满 3 天，每天早上 8 点会提醒一次。</p>`
+    `<p>Hi ${escapeHtml(r.display_name)},</p>` +
+    `<p><b>${apps}</b> waiting for your approval on Coral Study; the oldest has waited <b>${days}</b> days.</p>` +
+    `<p><a href="${link}">Review them in Club management</a></p>` +
+    `<p style="color:#888;font-size:13px">While any application has waited 3 days or more, this reminder comes every morning at 8:00.</p>`
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -144,6 +145,102 @@ async function runCasReminder(env: Env): Promise<void> {
   })
   if (!sent.ok) console.error('cas reminder email failed', sent.status, await sent.text())
   else console.log('cas reminder sent, waiting', r.waiting)
+}
+
+// English names of the rooms, as on the site.
+const ROOM_NAMES: Record<string, string> = {
+  large: 'Big Meeting Room',
+  small: 'Small Meeting Room',
+  dance: 'Dance Studio',
+}
+
+const BJ_DAY = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai', weekday: 'long', day: 'numeric', month: 'long',
+})
+const BJ_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const BJ_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }) // 2026-12-18
+
+/** "today", "tomorrow" or "on Friday 18 December", in Beijing time. */
+function dayWord(at: Date, now: Date): string {
+  const d = BJ_DATE.format(at)
+  if (d === BJ_DATE.format(now)) return 'today'
+  if (d === BJ_DATE.format(new Date(now.getTime() + 86_400_000))) return 'tomorrow'
+  return `on ${BJ_DAY.format(at)}`
+}
+
+/** "about 45 minutes" or "about 5 hours", rounded the way a person would say it. */
+function timeLeft(at: Date, now: Date): string {
+  const min = Math.max(0, (at.getTime() - now.getTime()) / 60_000)
+  if (min < 90) return `about ${Math.max(5, Math.round(min / 5) * 5)} minutes`
+  return `about ${Math.round(min / 60)} hours`
+}
+
+/**
+ * Remind the members of room bookings 24 hours, 5 hours and 1 hour before (see migration 0038).
+ * The database picks what is due and marks it sent; nothing is asked of it while RESEND_API_KEY
+ * is unset, so no reminder is spent without an email. Sent as one Resend batch (up to 100).
+ */
+async function runBookingReminders(env: Env): Promise<void> {
+  if (!env.RESEND_API_KEY) return
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/booking_take_reminders`, {
+    method: 'POST',
+    headers: { ...serviceHeaders(env), 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  if (!res.ok) {
+    console.error('booking reminders failed', res.status, await res.text())
+    return
+  }
+  const rows = (await res.json()) as {
+    email: string
+    display_name: string
+    booker_name: string
+    title: string
+    room: string
+    starts_at: string
+    ends_at: string
+  }[]
+  if (rows.length === 0) return
+  const now = new Date()
+  const link = 'https://studycoral.com/booking'
+  const emails = rows.map((r) => {
+    const start = new Date(r.starts_at)
+    const end = new Date(r.ends_at)
+    const room = ROOM_NAMES[r.room] ?? r.room
+    const when = `${BJ_DAY.format(start)}, ${BJ_TIME.format(start)}–${BJ_TIME.format(end)}`
+    const day = dayWord(start, now)
+    const left = timeLeft(start, now)
+    const footer =
+      `You're getting this because ${r.booker_name} added you to this booking on Coral Study. ` +
+      `Reminders go out 24 hours, 5 hours and 1 hour before.`
+    return {
+      from: 'Coral Study <noreply@studycoral.com>',
+      to: [r.email],
+      subject: `Reminder: "${r.title}" ${day} at ${BJ_TIME.format(start)}, ${room}`,
+      text:
+        `Hi ${r.display_name},\n\n${r.booker_name} invited you to the meeting "${r.title}". ` +
+        `Please remember to arrive at the ${room} on time:\n\n${when} (Beijing time)\n` +
+        `It starts in ${left}.\n\nSee the bookings: ${link}\n\n${footer}`,
+      html:
+        `<p>Hi ${escapeHtml(r.display_name)},</p>` +
+        `<p>${escapeHtml(r.booker_name)} invited you to the meeting <b>“${escapeHtml(r.title)}”</b>. ` +
+        `Please remember to arrive at the <b>${room}</b> on time:</p>` +
+        `<p style="font-size:16px"><b>${when}</b> (Beijing time)<br>It starts in ${left}.</p>` +
+        `<p><a href="${link}">See the bookings</a></p>` +
+        `<p style="color:#888;font-size:13px">${escapeHtml(footer)}</p>`,
+    }
+  })
+  for (let i = 0; i < emails.length; i += 100) {
+    const sent = await fetch('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(emails.slice(i, i + 100)),
+    })
+    if (!sent.ok) console.error('booking reminder emails failed', sent.status, await sent.text())
+  }
+  console.log('booking reminders sent', emails.length)
 }
 
 /**
@@ -203,6 +300,10 @@ export default {
     if (controller.cron === WEEKLY_CRON) ctx.waitUntil(runTagCleanup(env))
     else if (controller.cron === DAILY_CRON) ctx.waitUntil(runChampionSettle(env))
     else if (controller.cron === MORNING_CRON) ctx.waitUntil(runCasReminder(env))
-    else ctx.waitUntil(Promise.all([runModerationSweep(env), runCrownUpdate(env)]))
+    else {
+      ctx.waitUntil(
+        Promise.all([runModerationSweep(env), runCrownUpdate(env), runBookingReminders(env)]),
+      )
+    }
   },
 }

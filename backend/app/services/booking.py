@@ -56,7 +56,8 @@ TAKEN = "booking_taken"  # someone else has (part of) that time
 BAD_TIME = "booking_bad_time"  # not 5-minute steps within 7:30–22:00 of one day, or over
 NOT_ALLOWED = "booking_not_allowed"  # not the booker (or, to cancel anyone's, the president)
 
-_ROOM_NAMES = {"large": "大会议室", "small": "小会议室", "dance": "舞蹈房"}
+# English names of the rooms, as on the site (emails are in English).
+_ROOM_NAMES = {"large": "Big Meeting Room", "small": "Small Meeting Room", "dance": "Dance Studio"}
 
 
 # ---- times -------------------------------------------------------------------------------------
@@ -387,8 +388,7 @@ def remove(user_id: str, booking_id: str, scope: Scope, reason: str) -> BookingR
 def _when(r: dict) -> str:
     s = _bj(datetime.fromisoformat(r["starts_at"]))
     e = _bj(datetime.fromisoformat(r["ends_at"]))
-    weekday = "一二三四五六日"[s.weekday()]
-    return f"{s.month}月{s.day}日（周{weekday}）{s:%H:%M}–{e:%H:%M}"
+    return f"{s:%A} {s.day} {s:%B}, {s:%H:%M}–{e:%H:%M}"
 
 
 def _email_removed(booker_id: str, rows: list[dict], reason: str) -> BookingRemoved:
@@ -409,18 +409,21 @@ def _email_removed(booker_id: str, rows: list[dict], reason: str) -> BookingRemo
     room = _ROOM_NAMES.get(first["room"], first["room"])
     whens = [_when(r) for r in rows]
     link = "https://studycoral.com/booking"
-    subject = f"Coral Study：你预约的{room}「{first['title']}」被取消了"
+    times = "this booking" if len(whens) == 1 else f"these {len(whens)} bookings"
+    subject = f'Coral Study: your booking "{first["title"]}" ({room}) was cancelled'
     text = (
-        f"{first['booker_name']}，你好：\n\n你在 Coral Study 预约的{room}「{first['title']}」"
-        f"被学生会会长取消了：\n" + "\n".join(f"· {w}" for w in whens)
-        + f"\n\n理由：{reason}\n\n需要的话可以重新预约：{link}"
+        f"Hi {first['booker_name']},\n\nThe student council president cancelled {times} "
+        f'of the {room} for "{first["title"]}" on Coral Study (Beijing time):\n'
+        + "\n".join(f"- {w}" for w in whens)
+        + f"\n\nReason: {reason}\n\nYou can book again if you need to: {link}"
     )
     html = (
-        f"<p>{escape(first['booker_name'])}，你好：</p>"
-        f"<p>你在 Coral Study 预约的{room}「{escape(first['title'])}」被学生会会长取消了：</p>"
+        f"<p>Hi {escape(first['booker_name'])},</p>"
+        f"<p>The student council president cancelled {times} of the <b>{room}</b> for "
+        f"<b>“{escape(first['title'])}”</b> on Coral Study (Beijing time):</p>"
         "<ul>" + "".join(f"<li>{w}</li>" for w in whens) + "</ul>"
-        f"<p>理由：{escape(reason)}</p>"
-        f'<p><a href="{link}">需要的话可以重新预约</a></p>'
+        f"<p>Reason: {escape(reason)}</p>"
+        f'<p><a href="{link}">Book again if you need to</a></p>'
     )
     try:
         res = httpx.post(
