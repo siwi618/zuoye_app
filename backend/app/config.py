@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Optional: enables content moderation of user-posted text (see services/moderation.py).
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
 
+    # Resend (Sending access for studycoral.com): emails a booker when the president cancels their
+    # 场地预约. Unset = no email.
+    resend_api_key: str = Field(default="", alias="RESEND_API_KEY")
+
     # Kill switch for video uploads (images keep working). Existing videos stay visible.
     media_video_enabled: bool = Field(default=True, alias="MEDIA_VIDEO_ENABLED")
 
