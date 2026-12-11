@@ -8,6 +8,7 @@ import { CancelDialog } from '@/components/booking/CancelDialog'
 import { RoomCard } from '@/components/booking/RoomCard'
 import { ROOMS, useBookings, useMyBookings, type Booking } from '@/api/booking'
 import { addDays, bj, hhmm, isoAt, span, useNow, weekday } from '@/lib/booking'
+import { CoralWait } from '@/components/CoralWait'
 import { cn } from '@/lib/utils'
 
 // 场地预约 (/tools/booking; studycoral.com/booking leads here): the three rooms as they stand now, and the caller's bookings.
@@ -49,6 +50,7 @@ export function BookingHome() {
             key={room}
             room={room}
             now={now}
+            loading={all.isPending}
             bookings={(all.data ?? []).filter((b) => b.room === room)}
           />
         ))}
@@ -73,7 +75,9 @@ function MyBookings({ today }: { today: string }) {
         <span className="text-xs text-muted-foreground">{t('booking.mine.hint')}</span>
       </div>
       {mine.isLoading ? (
-        <p className="py-6 text-sm text-muted-foreground">…</p>
+        <div className="py-6">
+          <CoralWait />
+        </div>
       ) : !mine.data?.length ? (
         <p className="py-6 text-sm text-muted-foreground">{t('booking.mine.empty')}</p>
       ) : (
@@ -92,6 +96,11 @@ function MyBookings({ today }: { today: string }) {
       </button>
       {showPast && (
         <ul className="mt-1 divide-y divide-border/70 opacity-70">
+          {past.isPending && (
+            <li className="py-3">
+              <CoralWait />
+            </li>
+          )}
           {(past.data ?? []).map((b) => (
             <Row key={b.id} b={b} today={today} past />
           ))}

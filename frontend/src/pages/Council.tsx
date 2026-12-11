@@ -11,6 +11,7 @@ import { CouncilIcon } from '@/components/BadgeIcons'
 import { cn } from '@/lib/utils'
 import { MY_BADGES_KEY } from '@/api/profile'
 import { daysSince } from '@/lib/cas'
+import { CoralWait } from '@/components/CoralWait'
 import {
   COUNCIL_KEY,
   GUIDE_EVENTS_KEY,
@@ -573,6 +574,9 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
+            {query.trim() && (query.trim() !== debounced || found.isFetching) && (
+              <CoralWait kind="search" />
+            )}
             {debounced && found.data && (
               <ul className="max-w-sm space-y-1">
                 {found.data.length === 0 ? (
@@ -630,6 +634,9 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
                     onChange={(e) => setLeadQuery(e.target.value)}
                   />
                 </div>
+                {leadQuery.trim() && (leadQuery.trim() !== leadDebounced || leadFound.isFetching) && (
+                  <CoralWait kind="search" />
+                )}
                 {leadDebounced && leadFound.data && (
                   <ul className="max-w-sm space-y-1">
                     {leadFound.data.length === 0 ? (

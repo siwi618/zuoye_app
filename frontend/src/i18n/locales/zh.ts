@@ -1290,7 +1290,8 @@ export const zh: Translations = {
     ok: '我知道了',
   },
   common: {
-    loading: '加载中…',
+    loading: '珊瑚正在拼命加载…',
+    searching: '珊瑚正在拼命搜索…',
     error: '出错了',
     cancel: '取消',
     close: '关闭',

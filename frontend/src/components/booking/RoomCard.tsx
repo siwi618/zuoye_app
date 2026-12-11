@@ -4,6 +4,7 @@ import type { Booking, Room } from '@/api/booking'
 import { CLOSES, OPENS, bj, hhmm, roomState, span, type RoomState } from '@/lib/booking'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth'
+import { CoralWait } from '@/components/CoralWait'
 
 const LOOK: Record<RoomState['kind'], { card: string; state: string }> = {
   busy: {
@@ -23,13 +24,24 @@ const LOOK: Record<RoomState['kind'], { card: string; state: string }> = {
 
 // One room on the 场地预约 page: red while someone has it, yellow when someone will within the
 // hour, green when free, grey when closed; who has it (or next) and today's bookings as a bar.
-export function RoomCard({ room, bookings, now }: { room: Room; bookings: Booking[]; now: number }) {
+export function RoomCard({
+  room,
+  bookings,
+  now,
+  loading = false,
+}: {
+  room: Room
+  bookings: Booking[]
+  now: number
+  loading?: boolean
+}) {
   const { t } = useTranslation()
+  const userId = useAuthStore((s) => s.user?.id)
+  if (loading) return <LoadingCard room={room} />
   const state = roomState(bookings, now)
   const look = LOOK[state.kind]
   const today = bj(now).date
   const shown = state.kind === 'busy' || state.kind === 'soon' ? state.booking : null
-  const userId = useAuthStore((s) => s.user?.id)
   // Said to you when it's yours: your booking, or a meeting you're a member of.
   const whose = !shown
     ? ''
@@ -102,6 +114,20 @@ export function RoomCard({ room, bookings, now }: { room: Room; bookings: Bookin
       <span className="mt-auto text-sm font-semibold text-brand-700 dark:text-brand-300">
         {t('booking.open')} ›
       </span>
+    </Link>
+  )
+}
+
+// Until the bookings arrive: no colour, so a busy room never shows as free.
+function LoadingCard({ room }: { room: Room }) {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to={`/tools/booking/${room}`}
+      className="flex min-h-[190px] flex-col gap-3 rounded-2xl border border-border bg-card p-5"
+    >
+      <h3 className="text-lg font-bold">{t(`booking.rooms.${room}`)}</h3>
+      <CoralWait className="my-auto" />
     </Link>
   )
 }

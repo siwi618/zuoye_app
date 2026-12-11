@@ -19,6 +19,7 @@ import { Forum } from '@/pages/Forum'
 import { Mine } from '@/pages/Mine'
 import { NewPost } from '@/pages/NewPost'
 import { PostDetail } from '@/pages/PostDetail'
+import { CoralWait } from '@/components/CoralWait'
 import { ToolShell } from '@/components/tools/ToolShell'
 
 // The toolbox and its tools are big and only some visitors open them: their code downloads when
@@ -53,7 +54,7 @@ const LiteratureWork = lazy(() =>
 
 // While a page's code is on its way the header stays and this shows below it.
 const later = (page: ReactNode) => (
-  <Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">…</div>}>
+  <Suspense fallback={<div className="py-16 text-center"><CoralWait /></div>}>
     {page}
   </Suspense>
 )

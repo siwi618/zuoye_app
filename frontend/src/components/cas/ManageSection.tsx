@@ -23,6 +23,7 @@ import {
   useClubs,
   type Club,
 } from '@/api/cas'
+import { CoralWait } from '@/components/CoralWait'
 import type { CouncilPerson } from '@/api/guide'
 
 // 社团管理, for the CAS lead only (migration 0036): the applications waiting, oldest first, to
@@ -301,6 +302,9 @@ function PersonPicker({
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
+      {query.trim() && (query.trim() !== debounced || found.isFetching) && (
+        <CoralWait kind="search" />
+      )}
       {debounced && found.data && (
         <ul className="max-w-sm space-y-1">
           {found.data.length === 0 ? (

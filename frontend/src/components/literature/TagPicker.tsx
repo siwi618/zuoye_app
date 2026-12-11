@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { AtSign, Hash, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { searchTags } from '@/api/literature'
+import { CoralWait } from '@/components/CoralWait'
 import { TAG_SYMBOL, TAG_TONE, cleanTag, isValidTag, type TagKind } from '@/lib/literature/text'
 
 const K = 'tools.literature'
@@ -55,6 +56,8 @@ export function TagPicker({
     ...(canCreate ? [{ name, count: null }] : []),
   ]
   const full = value.length >= MAX_TAGS
+  // Typed something the server hasn't answered yet: more may still come.
+  const searching = open && !!name && (name !== term || found.isFetching)
   const at = Math.min(active, rows.length - 1)
 
   const add = (n: string) => {
@@ -131,7 +134,7 @@ export function TagPicker({
             />
           )}
         </div>
-        {open && rows.length > 0 && (
+        {open && (rows.length > 0 || searching) && (
           <div
             id={listId}
             role="listbox"
@@ -170,6 +173,11 @@ export function TagPicker({
                 )}
               </div>
             ))}
+            {searching && (
+              <div className="px-2.5 py-1.5">
+                <CoralWait kind="search" />
+              </div>
+            )}
           </div>
         )}
       </div>

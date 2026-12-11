@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { searchBookingPeople } from '@/api/booking'
 import type { CouncilPerson } from '@/api/guide'
 import { cn } from '@/lib/utils'
+import { CoralWait } from '@/components/CoralWait'
 
 const MAX = 30
 
@@ -36,6 +37,8 @@ export function MemberPicker({
     enabled: debounced.length > 0,
   })
   const text = query.trim()
+  // Still typing, or the answer is on its way.
+  const searching = !!text && (text !== debounced || found.isFetching)
   const options = (found.data ?? []).filter((p) => !people.some((x) => x.id === p.id)).slice(0, 6)
   const full = people.length >= MAX && names.length >= MAX
 
@@ -121,6 +124,11 @@ export function MemberPicker({
       </div>
       {text && focused && (
         <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border bg-popover text-sm shadow-lg">
+          {searching && (
+            <li className="px-3 py-2">
+              <CoralWait kind="search" />
+            </li>
+          )}
           {options.map((p, i) => (
             <li key={p.id}>
               <button

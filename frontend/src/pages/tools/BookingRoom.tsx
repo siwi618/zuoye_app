@@ -41,6 +41,7 @@ import {
   useNow,
   weekday,
 } from '@/lib/booking'
+import { CoralWait } from '@/components/CoralWait'
 import { cn } from '@/lib/utils'
 
 // What a jump to another room (「舞蹈房这个时段空着」) carries over.
@@ -88,7 +89,11 @@ function RoomPage({ room }: { room: Room }) {
   const defaults = useBookingDefaults()
   const now = useNow()
   if (editId ? !mine.isFetched : !carried && !defaults.isFetched) {
-    return <p className="py-10 text-center text-muted-foreground">…</p>
+    return (
+      <div className="py-10 text-center">
+        <CoralWait />
+      </div>
+    )
   }
   const editing = editId ? (mine.data?.find((b) => b.id === editId && b.mine) ?? null) : null
   let init: Carry
@@ -328,7 +333,13 @@ function Editor({
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0 rounded-2xl border border-border/60 bg-card p-3 shadow-soft">
+        <div className="relative min-w-0 rounded-2xl border border-border/60 bg-card p-3 shadow-soft">
+          {week.isPending && (
+            // The week is empty until its bookings arrive: say so, or it looks all free.
+            <div className="absolute inset-x-0 top-12 z-10 flex justify-center">
+              <CoralWait className="rounded-full border bg-background/95 px-3 py-1.5 shadow-sm" />
+            </div>
+          )}
           <WeekView
             days={days}
             bookings={roomBookings}

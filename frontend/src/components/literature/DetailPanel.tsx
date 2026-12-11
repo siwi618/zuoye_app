@@ -29,6 +29,7 @@ import { deviceQuery, usePrefetch, workQuery } from '@/lib/literature/queries'
 import { cleanTag } from '@/lib/literature/text'
 import { cn } from '@/lib/utils'
 import type { Selection } from './DysonScene'
+import { CoralWait } from '@/components/CoralWait'
 import { IntroBlock } from './IntroBlock'
 
 const K = 'tools.literature'
@@ -481,14 +482,17 @@ function DeviceSearch({ hot, onPick }: { hot: TagRead[]; onPick: (tag: TagRead) 
     placeholderData: keepPreviousData,
   })
   const rows = term ? (found.data ?? []) : hot
+  // Typed something not answered yet: say so rather than 「没有找到」 or nothing.
+  const searching = !!cleanTag(query) && (term !== cleanTag(query) || found.isFetching)
   return (
     <>
       <SearchBox value={query} onChange={setQuery} label={t(`${K}.searchDevices`)} />
+      {searching && <CoralWait kind="search" />}
       {rows.length ? (
         rows.map((tag) => (
           <TagRow key={tag.id} name={tag.name} count={tag.count} onClick={() => onPick(tag)} />
         ))
-      ) : term ? (
+      ) : searching ? null : term ? (
         <p className="text-sm text-muted-foreground">
           {t(`${K}.deviceSearchEmpty`, { query: term })}
         </p>

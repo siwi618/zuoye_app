@@ -1298,7 +1298,8 @@ export const en = {
     ok: 'I understand',
   },
   common: {
-    loading: 'Loading…',
+    loading: 'Coral is loading as fast as it can…',
+    searching: 'Coral is searching as fast as it can…',
     error: 'Something went wrong',
     cancel: 'Cancel',
     close: 'Close',
