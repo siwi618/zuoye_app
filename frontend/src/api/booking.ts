@@ -105,9 +105,16 @@ export function deleteBooking(id: string, scope: Scope): Promise<void> {
   return apiFetch<void>(`/booking/${id}?scope=${scope}`, { method: 'DELETE' })
 }
 
+// What happened to the email to the booker: sent; not sent (no Resend key on the server, no
+// address, Resend said no: detail says why); or none was due (the president's own booking).
+export interface BookingRemoved {
+  email: 'sent' | 'no_key' | 'no_address' | 'failed' | 'own'
+  detail: string | null
+}
+
 // The student council president cancels someone's booking; they are emailed the reason.
-export function removeBooking(id: string, scope: Scope, reason: string): Promise<void> {
-  return apiFetch<void>(`/booking/${id}/remove`, {
+export function removeBooking(id: string, scope: Scope, reason: string): Promise<BookingRemoved> {
+  return apiFetch<BookingRemoved>(`/booking/${id}/remove`, {
     method: 'POST',
     body: JSON.stringify({ scope, reason }),
   })

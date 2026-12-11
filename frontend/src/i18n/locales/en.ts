@@ -129,6 +129,12 @@ export const en = {
       confirmOther: 'Delete and tell them',
       done: 'Deleted',
       removed: 'Deleted; the booker has been emailed',
+      notEmailed: "Deleted, but the email didn't go: please tell the booker yourself: {{contact}}",
+      emailWhy: {
+        no_key: 'the server has no email key set',
+        no_address: "the booker's email address wasn't found",
+        failed: 'the email service refused it',
+      },
       asPresident: 'Delete (president)',
       reason: 'Reason',
       reasonHint: 'required: it goes in the email to the booker',

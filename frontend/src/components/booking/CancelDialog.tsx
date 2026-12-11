@@ -40,9 +40,21 @@ export function CancelDialog({
     if (!b) return
     setBusy(true)
     try {
-      if (asPresident) await removeBooking(b.id, later ? scope : 'one', reason.trim())
-      else await deleteBooking(b.id, later ? scope : 'one')
-      toast.success(t(asPresident ? 'booking.cancel.removed' : 'booking.cancel.done'))
+      if (asPresident) {
+        const r = await removeBooking(b.id, later ? scope : 'one', reason.trim())
+        if (r.email === 'sent' || r.email === 'own') {
+          toast.success(t(r.email === 'sent' ? 'booking.cancel.removed' : 'booking.cancel.done'))
+        } else {
+          // Deleted, but the booker wasn't told: say why, and how to reach them instead.
+          toast.warning(t('booking.cancel.notEmailed', { contact: `${b.booker_name} · ${b.contact}` }), {
+            description: `${t(`booking.cancel.emailWhy.${r.email}`)}${r.detail ? `（${r.detail}）` : ''}`,
+            duration: 20_000,
+          })
+        }
+      } else {
+        await deleteBooking(b.id, later ? scope : 'one')
+        toast.success(t('booking.cancel.done'))
+      }
       await qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
       setReason('')
       setScope('one')

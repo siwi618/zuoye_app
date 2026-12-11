@@ -131,6 +131,12 @@ export const zh: Translations = {
       confirmOther: '删除并通知',
       done: '已删除',
       removed: '已删除，已给预约人发邮件',
+      notEmailed: '已删除，但邮件没发出去，请自己联系预约人：{{contact}}',
+      emailWhy: {
+        no_key: '服务器没有配置发信密钥',
+        no_address: '查不到预约人的邮箱',
+        failed: '发信服务拒绝了',
+      },
       asPresident: '删除（会长）',
       reason: '理由',
       reasonHint: '必填，会写进发给预约人的邮件',
