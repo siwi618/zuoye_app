@@ -48,6 +48,8 @@ export const BADGES = [
   'council_president_past',
   'council_vice_past',
   'council_member',
+  'cas_lead',
+  'cas_lead_past',
   'bee_10',
   'bee_25',
   'bee_50',

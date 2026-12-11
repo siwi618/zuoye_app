@@ -266,3 +266,16 @@ export function CouncilIcon({ className }: { className?: string }) {
     </svg>
   )
 }
+
+// 「CAS 负责人」 (placeholder, 2026-12): a globe — clubs at school and journeys around the world.
+export function CasIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+        <circle cx="24" cy="24" r="16" />
+        <ellipse cx="24" cy="24" rx="7" ry="16" />
+        <path d="M8.8 18.5H39.2M8.8 29.5H39.2" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}

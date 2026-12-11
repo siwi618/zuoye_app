@@ -95,6 +95,11 @@ export interface CouncilStatus {
   president?: CouncilPerson | null // missing from older backends
   vice: CouncilPerson | null
   members: CouncilPerson[]
+  // The CAS lead (migration 0036), listed with the council though not on it.
+  cas_lead?: CouncilPerson | null
+  // President only: CAS applications waiting for the lead, and since when the oldest.
+  cas_waiting?: number
+  cas_oldest?: string | null
 }
 
 export const GUIDE_EVENTS_KEY = ['guide-events'] as const
@@ -213,6 +218,18 @@ export function addMember(userId: string): Promise<CouncilStatus> {
 
 export function removeMember(id: string): Promise<CouncilStatus> {
   return apiFetch<CouncilStatus>(`/guide/council/members/${id}`, { method: 'DELETE' })
+}
+
+// The president sets the CAS lead (one at a time) or removes them.
+export function setCasLead(userId: string): Promise<CouncilStatus> {
+  return apiFetch<CouncilStatus>('/guide/council/cas-lead', {
+    method: 'POST',
+    body: JSON.stringify({ user_id: userId }),
+  })
+}
+
+export function removeCasLead(): Promise<CouncilStatus> {
+  return apiFetch<CouncilStatus>('/guide/council/cas-lead', { method: 'DELETE' })
 }
 
 // Today's Beijing date (YYYY-MM-DD), the calendar open days are in.

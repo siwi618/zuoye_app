@@ -10,6 +10,7 @@ import {
   WriterIcon,
   YuguoIcon,
   CouncilIcon,
+  CasIcon,
 } from '@/components/BadgeIcons'
 
 // Rarity, each with its own colours: mythic deep crimson, legendary gold, epic purple, common the
@@ -64,6 +65,8 @@ export const BADGE_META: Record<
   council_president_past: { icon: CouncilIcon, tier: 'legendary' },
   council_vice_past: { icon: CouncilIcon, tier: 'legendary' },
   council_member: { icon: CouncilIcon, tier: 'legendary' },
+  cas_lead: { icon: CasIcon, tier: 'legendary' },
+  cas_lead_past: { icon: CasIcon, tier: 'legendary' },
   bee_10: { icon: BeeIcon, tier: 'common' },
   bee_25: { icon: BeeIcon, tier: 'epic' },
   bee_50: { icon: BeeIcon, tier: 'legendary' },
@@ -96,6 +99,8 @@ export type OneTimeBadge =
   | 'council_president_past'
   | 'council_vice_past'
   | 'council_member'
+  | 'cas_lead'
+  | 'cas_lead_past'
   | 'month_champion'
   | 'all_time_top'
   | 'modern_top'
@@ -108,6 +113,8 @@ export const HIDDEN_BADGES: readonly BadgeKey[] = [
   'council_president_past',
   'council_vice_past',
   'council_member',
+  'cas_lead',
+  'cas_lead_past',
 ]
 
 // Student council (migration 0034): 「现任鲦行知」 (president, one on the whole site), 「现任副鲦行知」

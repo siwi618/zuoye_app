@@ -35,6 +35,7 @@ const LiteratureDevice = lazy(() =>
   import('@/pages/tools/LiteratureDevice').then((m) => ({ default: m.LiteratureDevice })),
 )
 const Cas = lazy(() => import('@/pages/Cas').then((m) => ({ default: m.Cas })))
+const CasApply = lazy(() => import('@/pages/CasApply').then((m) => ({ default: m.CasApply })))
 const Council = lazy(() => import('@/pages/Council').then((m) => ({ default: m.Council })))
 const Guide = lazy(() => import('@/pages/tools/Guide').then((m) => ({ default: m.Guide })))
 const GuideEvent = lazy(() =>
@@ -102,6 +103,7 @@ export default function App() {
             <Route path="/tools/guide/:id" element={later(<GuideEvent />)} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/cas" element={later(<Cas />)} />
+            <Route path="/cas/clubs/new" element={later(<CasApply />)} />
             <Route path="/council" element={later(<Council />)} />
           </Route>
         </Route>

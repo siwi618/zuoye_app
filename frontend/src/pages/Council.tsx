@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Heart, LogOut, Pencil, Plus, Search, Star, X } from 'lucide-react'
+import { AlertTriangle, Heart, LogOut, Pencil, Plus, Search, Star, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { CouncilIcon } from '@/components/BadgeIcons'
 import { cn } from '@/lib/utils'
 import { MY_BADGES_KEY } from '@/api/profile'
+import { daysSince } from '@/lib/cas'
 import {
   COUNCIL_KEY,
   GUIDE_EVENTS_KEY,
@@ -18,8 +19,10 @@ import {
   addMember,
   createGuideEvent,
   leaveCouncil,
+  removeCasLead,
   removeMember,
   removeVice,
+  setCasLead,
   searchCouncilUsers,
   unstarActivity,
   updateStarNote,
@@ -100,6 +103,20 @@ export function Council() {
           </Button>
         )}
       </header>
+
+      {c.role === 'president' && !!c.cas_waiting && c.cas_oldest && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+          <AlertTriangle className="size-4 shrink-0" />
+          <span className="font-medium">
+            {daysSince(c.cas_oldest) === 0
+              ? t('council.casLead.waitingToday', { count: c.cas_waiting })
+              : t('council.casLead.waiting', {
+                  count: c.cas_waiting,
+                  days: daysSince(c.cas_oldest),
+                })}
+          </span>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-border/60 bg-card/70 p-3 shadow-soft backdrop-blur">
         <div className="flex flex-wrap gap-2">
@@ -400,6 +417,18 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
     queryFn: () => searchCouncilUsers(debounced),
     enabled: president && debounced.length > 0,
   })
+  // The CAS lead (migration 0036): set by the president when there is none.
+  const [leadQuery, setLeadQuery] = useState('')
+  const [leadDebounced, setLeadDebounced] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setLeadDebounced(leadQuery.trim()), 300)
+    return () => clearTimeout(id)
+  }, [leadQuery])
+  const leadFound = useQuery({
+    queryKey: ['council-users', leadDebounced],
+    queryFn: () => searchCouncilUsers(leadDebounced),
+    enabled: president && !c.cas_lead && leadDebounced.length > 0,
+  })
   const done = (s: CouncilStatus) => queryClient.setQueryData(COUNCIL_KEY, s)
   const fail = (e: Error) => toast.error(e.message)
   const add = useMutation({
@@ -426,7 +455,25 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
     },
     onError: fail,
   })
-  const busy = add.isPending || drop.isPending || dismiss.isPending
+  const appoint = useMutation({
+    mutationFn: (p: CouncilPerson) => setCasLead(p.id),
+    onSuccess: (s, p) => {
+      done(s)
+      setLeadQuery('')
+      toast.success(t('council.casLead.setDone', { name: p.display_name }))
+    },
+    onError: fail,
+  })
+  const unappoint = useMutation({
+    mutationFn: removeCasLead,
+    onSuccess: (s) => {
+      done(s)
+      toast.success(t('council.casLead.removed'))
+    },
+    onError: fail,
+  })
+  const busy =
+    add.isPending || drop.isPending || dismiss.isPending || appoint.isPending || unappoint.isPending
   const onCouncil = (id: string) => c.vice?.id === id || c.members.some((m) => m.id === id)
 
   return (
@@ -483,6 +530,32 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
               </li>
             )
           })}
+          {c.cas_lead && (
+            <li
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border bg-muted/60 py-1 text-sm',
+                president ? 'pr-1 pl-3' : 'px-3',
+              )}
+            >
+              {c.cas_lead.display_name}
+              <span className="rounded-full bg-violet-100 px-1.5 text-xs font-medium text-violet-700 dark:bg-violet-500/20 dark:text-violet-200">
+                {t('council.casLead.role')}
+              </span>
+              {president && (
+                <button
+                  className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
+                  aria-label={t('council.casLead.remove')}
+                  disabled={busy}
+                  onClick={() =>
+                    confirm(t('council.casLead.removeConfirm', { name: c.cas_lead!.display_name })) &&
+                    unappoint.mutate()
+                  }
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </li>
+          )}
         </ul>
         {!c.vice && <p className="text-xs text-muted-foreground">{t('council.vice.none')}</p>}
         {!c.members.length && (
@@ -537,6 +610,55 @@ function MembersSection({ council: c }: { council: CouncilStatus }) {
                   })
                 )}
               </ul>
+            )}
+          </div>
+        )}
+        {president && (
+          <div className="space-y-2 border-t pt-4">
+            <p className="text-sm font-medium">{t('council.casLead.title')}</p>
+            <p className="text-xs text-muted-foreground">{t('council.casLead.hint')}</p>
+            {!c.cas_lead && (
+              <>
+                <p className="text-xs text-amber-700 dark:text-amber-300">{t('council.casLead.none')}</p>
+                <div className="relative max-w-sm">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={leadQuery}
+                    maxLength={50}
+                    className="pl-8"
+                    placeholder={t('council.casLead.search')}
+                    onChange={(e) => setLeadQuery(e.target.value)}
+                  />
+                </div>
+                {leadDebounced && leadFound.data && (
+                  <ul className="max-w-sm space-y-1">
+                    {leadFound.data.length === 0 ? (
+                      <li className="text-xs text-muted-foreground">
+                        {t('council.members.noMatch', { query: leadDebounced })}
+                      </li>
+                    ) : (
+                      leadFound.data.map((p) => (
+                        <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
+                          <span className="truncate">
+                            {p.display_name}
+                            {p.grade && (
+                              <span className="text-xs text-muted-foreground"> · {p.grade}</span>
+                            )}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => appoint.mutate(p)}
+                          >
+                            {t('council.casLead.set')}
+                          </Button>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         )}

@@ -17,6 +17,7 @@ import { ModerationAlert } from '@/components/ModerationAlert'
 import { ReviewReminder } from '@/components/ReviewReminder'
 import { useHasNewBadges } from '@/api/profile'
 import { useCouncil } from '@/api/guide'
+import { useCasMe } from '@/api/cas'
 import { RedDot } from '@/components/RedDot'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
@@ -40,13 +41,16 @@ export function AppLayout() {
   // 「学生会」 shows after 排行榜 only for the student council (migration 0034).
   const onCouncil = !!useCouncil(!!user).data?.role
   // One list for the desktop bar and the phone row below it.
-  const navItems: { to: string; label: string; end?: boolean }[] = [
+  // The CAS lead sees a red dot on CAS while club applications wait for them (migration 0036).
+  const casMe = useCasMe(!!user).data
+  const casWaiting = casMe?.is_lead ? casMe.waiting : 0
+  const navItems: { to: string; label: string; end?: boolean; dot?: boolean }[] = [
     { to: '/', label: t('nav.dashboard'), end: true },
     { to: '/requests', label: t('nav.browse') },
     { to: '/mine', label: t('nav.mine') },
     { to: '/forum', label: t('nav.forum') },
     { to: '/tools', label: t('nav.tools') },
-    { to: '/cas', label: t('nav.cas') },
+    { to: '/cas', label: t('nav.cas'), dot: casWaiting > 0 },
     { to: '/leaderboard', label: t('nav.leaderboard') },
     ...(onCouncil ? [{ to: '/council', label: t('nav.council') }] : []),
   ]
@@ -82,6 +86,7 @@ export function AppLayout() {
                 {({ isActive }) => (
                   <>
                     <span>{item.label}</span>
+                    {item.dot && <RedDot className="absolute top-1.5 right-1.5 size-2" />}
                     <span
                       className={cn(
                         'pointer-events-none absolute inset-x-3 -bottom-[18px] h-[3px] rounded-full bg-primary transition-opacity',
@@ -165,7 +170,10 @@ export function AppLayout() {
                 )
               }
             >
-              {item.label}
+              <span className="relative">
+                {item.label}
+                {item.dot && <RedDot className="absolute -top-1 -right-2.5 size-2" />}
+              </span>
             </NavLink>
           ))}
         </nav>
