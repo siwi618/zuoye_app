@@ -7,7 +7,7 @@ export type Tool = {
 }
 
 export type Subject = {
-  key: 'science' | 'humanities'
+  key: 'science' | 'humanities' | 'campus'
   tools: Tool[]
 }
 

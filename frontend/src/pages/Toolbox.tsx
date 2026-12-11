@@ -26,6 +26,10 @@ const CATEGORIES: Subject[] = [
       { key: 'literature', status: 'live', icon: '/tools/literature.svg', to: '/tools/literature' },
     ],
   },
+  {
+    key: 'campus',
+    tools: [{ key: 'booking', status: 'live', icon: '/tools/booking.svg', to: '/tools/booking' }],
+  },
 ]
 
 // 「活动指南」 isn't one of the coral's own tools: it comes and goes with the student council's

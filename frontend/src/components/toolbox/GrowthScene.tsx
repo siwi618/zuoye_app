@@ -189,7 +189,8 @@ function layout(subjects: SceneProps['subjects']) {
   subjects.forEach((s, i) => {
     const off = i - (n - 1) / 2
     const dir = Math.sign(off)
-    const S = { x: 500 + off * 370, y: 310 }
+    // Two main branches spread wide; a third (校园) pulls them in so the outer tips stay on stage.
+    const S = { x: 500 + off * (n > 2 ? 290 : 370), y: 310 }
     // Each main branch leaves from its own shoulder of the trunk, rises first, then leans out,
     // arriving at S heading up and only slightly outwards, so the tool tips split from it as a Y.
     const A = { x: FORK.x + dir * SHOULDER, y: FORK.y - 6 }
@@ -249,7 +250,12 @@ function layout(subjects: SceneProps['subjects']) {
       labels.push({
         key: subjects[i].key,
         at: { x: mid.x + n.x * off, y: mid.y + n.y * off },
-        side: { x: mid.x + dir * 90, y: mid.y + 20 },
+        // With three branches the outer chips would sit on the octopus, so they stay closer in
+        // and the middle one drops below them.
+        side:
+          subjects.length > 2
+            ? { x: mid.x + dir * 35, y: mid.y + (dir ? 20 : 72) }
+            : { x: mid.x + dir * 90, y: mid.y + 20 },
         empty,
       })
     })
