@@ -131,6 +131,18 @@ def add_member(user: CurrentUserDep, payload: MemberAdd) -> CouncilStatus:
     return svc.add_member(user.id, str(payload.user_id))
 
 
+@router.post("/council/cas-lead", response_model=CouncilStatus)
+def set_cas_lead(user: CurrentUserDep, payload: MemberAdd) -> CouncilStatus:
+    """The president makes someone the CAS lead (409 cas_lead_taken if there is one)."""
+    return svc.set_cas_lead(user.id, str(payload.user_id))
+
+
+@router.delete("/council/cas-lead", response_model=CouncilStatus)
+def remove_cas_lead(user: CurrentUserDep) -> CouncilStatus:
+    """The president removes the CAS lead."""
+    return svc.remove_cas_lead(user.id)
+
+
 @router.post("/council/leave", response_model=CouncilStatus)
 def leave(user: CurrentUserDep) -> CouncilStatus:
     """A member leaves the council (403 council_required if not a member)."""

@@ -169,6 +169,11 @@ class CouncilStatus(BaseModel):
     president: CouncilPerson | None = None
     vice: CouncilPerson | None = None
     members: list[CouncilPerson] = []
+    # The CAS lead (migration 0036), listed with the council though not on it.
+    cas_lead: CouncilPerson | None = None
+    # President only: CAS applications waiting for the lead, and since when the oldest.
+    cas_waiting: int = 0
+    cas_oldest: datetime | None = None
 
 
 class CodeRequest(BaseModel):

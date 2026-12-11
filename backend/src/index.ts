@@ -9,6 +9,8 @@ interface Env {
   CORS_ORIGINS: string
   ENVIRONMENT: string
   MEDIA_VIDEO_ENABLED: string
+  // Resend, Sending access for studycoral.com: the CAS lead's reminder email. Unset = no email.
+  RESEND_API_KEY?: string
 }
 
 /**
@@ -44,6 +46,7 @@ function containerStub(env: Env) {
 // Must match the entries in wrangler.jsonc's triggers.crons.
 const WEEKLY_CRON = '0 20 * * SUN'
 const DAILY_CRON = '5 16 * * *'
+const MORNING_CRON = '0 0 * * *' // 08:00 Beijing
 
 function serviceHeaders(env: Env): Record<string, string> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY
@@ -85,6 +88,60 @@ async function runChampionSettle(env: Env): Promise<void> {
     return
   }
   console.log('month champion:', await res.text())
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/**
+ * Email the CAS lead when a club application has waited 3 days or more (see migration 0036), at
+ * most once a day. The database picks the lead and marks the day as sent; nothing is asked of it
+ * while RESEND_API_KEY is unset, so the day isn't spent without an email.
+ */
+async function runCasReminder(env: Env): Promise<void> {
+  if (!env.RESEND_API_KEY) return
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/cas_take_reminder`, {
+    method: 'POST',
+    headers: { ...serviceHeaders(env), 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  if (!res.ok) {
+    console.error('cas reminder failed', res.status, await res.text())
+    return
+  }
+  const rows = (await res.json()) as {
+    email: string
+    display_name: string
+    waiting: number
+    oldest: string
+  }[]
+  const r = rows[0]
+  if (!r?.email) return
+  const days = Math.floor((Date.now() - Date.parse(r.oldest)) / 86_400_000)
+  const link = 'https://studycoral.com/cas?tab=manage'
+  const subject = `Coral Study：有 ${r.waiting} 个社团申请等你审批`
+  const text =
+    `${r.display_name}，你好：\n\nCoral Study 上有 ${r.waiting} 个创建社团的申请在等你审批，` +
+    `最早的一个已经等了 ${days} 天。\n\n去审批：${link}\n\n` +
+    `（只要还有申请等满 3 天，每天早上 8 点会提醒一次。）`
+  const html =
+    `<p>${escapeHtml(r.display_name)}，你好：</p>` +
+    `<p>Coral Study 上有 <b>${r.waiting}</b> 个创建社团的申请在等你审批，最早的一个已经等了 <b>${days}</b> 天。</p>` +
+    `<p><a href="${link}">去「社团管理」审批</a></p>` +
+    `<p style="color:#888;font-size:13px">只要还有申请等满 3 天，每天早上 8 点会提醒一次。</p>`
+  const sent = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: 'Coral Study <noreply@studycoral.com>',
+      to: [r.email],
+      subject,
+      text,
+      html,
+    }),
+  })
+  if (!sent.ok) console.error('cas reminder email failed', sent.status, await sent.text())
+  else console.log('cas reminder sent, waiting', r.waiting)
 }
 
 /**
@@ -143,6 +200,7 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if (controller.cron === WEEKLY_CRON) ctx.waitUntil(runTagCleanup(env))
     else if (controller.cron === DAILY_CRON) ctx.waitUntil(runChampionSettle(env))
+    else if (controller.cron === MORNING_CRON) ctx.waitUntil(runCasReminder(env))
     else ctx.waitUntil(Promise.all([runModerationSweep(env), runCrownUpdate(env)]))
   },
 }

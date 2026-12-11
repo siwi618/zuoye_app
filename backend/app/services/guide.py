@@ -37,6 +37,7 @@ _TABLE = "guide_events"
 COUNCIL_REQUIRED = "council_required"  # needs the president's or vice president's badge
 HANDOVER_TOO_EARLY = "council_too_early"
 ALREADY_ON_COUNCIL = "council_already"
+CAS_LEAD_TAKEN = "cas_lead_taken"  # remove the CAS lead before setting another
 NOT_OPEN = "guide_not_open"  # likes only on the event's open days
 NOT_ENDED = "guide_not_ended"  # stars only once the event has ended
 _UNIQUE_VIOLATION = "23505"
@@ -83,7 +84,7 @@ def _display(code: str) -> str:
     return f"CORAL-{code[:4]}-{code[4:]}"
 
 
-def _people(ids: list[str]) -> dict[str, CouncilPerson]:
+def people(ids: list[str]) -> dict[str, CouncilPerson]:
     """Names for council seats. Soft-deleted accounts (profiles.is_deleted) are left out, so they
     drop off the member list; their seat stays in council_terms, harmless since they can't sign in
     (a new 副会长码 replaces a deleted vice)."""
@@ -118,7 +119,7 @@ def council_status(user_id: str) -> CouncilStatus:
     if president:
         out.expires_at = _add_months(datetime.fromisoformat(president["started_at"]), _TERM_MONTHS)
     others = [t for t in terms if t["role"] != "president" and t["user_id"]]
-    found = _people([t["user_id"] for t in terms if t["user_id"]])
+    found = people([t["user_id"] for t in terms if t["user_id"]])
     if president and president["user_id"] in found:
         out.president = found[president["user_id"]]
     out.members = [
@@ -127,8 +128,17 @@ def council_status(user_id: str) -> CouncilStatus:
     vice = next((t for t in others if t["role"] == "vice"), None)
     if vice and vice["user_id"] in found:
         out.vice = found[vice["user_id"]]
+    # The CAS lead (migration 0036) is listed with the council, though not on it.
+    from app.services import cas as cas_svc  # cas imports this module
+
+    lead = cas_svc.lead_id()
+    if lead:
+        out.cas_lead = people([lead]).get(lead)
     if role != "president":
         return out
+
+    # The president sees how long applications have waited for the CAS lead, to remind them.
+    out.cas_waiting, out.cas_oldest = cas_svc.waiting()
 
     out.handover_from = _add_months(started, _HANDOVER_MONTHS)
 
@@ -178,6 +188,11 @@ def remove_vice(user_id: str) -> CouncilStatus:
 def search_users(user_id: str, query: str) -> list[CouncilPerson]:
     """People whose name contains `query`, for adding a member (president only)."""
     _require(user_id, ("president",))
+    return find_people(query)
+
+
+def find_people(query: str) -> list[CouncilPerson]:
+    """People whose name contains `query` (the caller checks who may search)."""
     q = query.strip()
     if not q:
         return []
@@ -213,6 +228,27 @@ def add_member(user_id: str, member_id: str) -> CouncilStatus:
     if result == "already":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ALREADY_ON_COUNCIL)
     if result != "ok":
+        raise _forbidden()
+    return council_status(user_id)
+
+
+def set_cas_lead(user_id: str, lead_id: str) -> CouncilStatus:
+    """The president makes someone the CAS lead (409 cas_lead_taken if there is one)."""
+    result = (
+        get_supabase().rpc("cas_set_lead", {"p_user": user_id, "p_lead": lead_id}).execute().data
+    )
+    if result == "unknown":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if result == "taken":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CAS_LEAD_TAKEN)
+    if result != "ok":
+        raise _forbidden()
+    return council_status(user_id)
+
+
+def remove_cas_lead(user_id: str) -> CouncilStatus:
+    """The president removes the CAS lead, who keeps 「前任 CAS 负责人」."""
+    if not get_supabase().rpc("cas_remove_lead", {"p_user": user_id}).execute().data:
         raise _forbidden()
     return council_status(user_id)
 

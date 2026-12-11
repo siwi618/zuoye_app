@@ -45,7 +45,7 @@
   // Daily 16:05 UTC (00:05 in China): settle last month's 「月度冠军」 if not yet.
   // src/index.ts tells them apart by the cron string, so keep the two in step.
   "triggers": {
-    "crons": ["*/10 * * * *", "0 20 * * SUN", "5 16 * * *"]
+    "crons": ["*/10 * * * *", "0 20 * * SUN", "5 16 * * *", "0 0 * * *"]
   },
 
   "vars": {
@@ -55,6 +55,6 @@
     "CORS_ORIGINS": "https://studycoral.com,https://www.studycoral.com,https://zuoyebang-app.pages.dev,http://localhost:3000"
   }
 
-  // Secrets (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY)
+  // Secrets (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY)
   // are set via `wrangler secret put` — never committed.
 }
