@@ -23,6 +23,7 @@ from app.schemas.booking import (
     BookingDefaults,
     BookingFields,
     BookingRead,
+    BookingRemoved,
     BookingUpdate,
     Room,
     Scope,
@@ -369,16 +370,18 @@ def delete(user_id: str, booking_id: str, scope: Scope) -> None:
     get_supabase().table(_TABLE).delete().in_("id", ids).execute()
 
 
-def remove(user_id: str, booking_id: str, scope: Scope, reason: str) -> None:
+def remove(user_id: str, booking_id: str, scope: Scope, reason: str) -> BookingRemoved:
     """The student council president cancels someone's booking (or it and the later weeks of its
-    series), and the booker is emailed which, by whom and why."""
+    series), and the booker is emailed which, by whom and why. Says whether the email went, so
+    the president knows to tell them some other way when it didn't."""
     if council_role(user_id) != "president":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_ALLOWED)
     row = _fetch(booking_id)
     targets = _scope_rows(row, scope)
     get_supabase().table(_TABLE).delete().in_("id", [r["id"] for r in targets]).execute()
-    if row["created_by"] != user_id:
-        _email_removed(row["created_by"], targets, reason)
+    if row["created_by"] == user_id:
+        return BookingRemoved(email="own")
+    return _email_removed(row["created_by"], targets, reason)
 
 
 def _when(r: dict) -> str:
@@ -388,19 +391,20 @@ def _when(r: dict) -> str:
     return f"{s.month}月{s.day}日（周{weekday}）{s:%H:%M}–{e:%H:%M}"
 
 
-def _email_removed(booker_id: str, rows: list[dict], reason: str) -> None:
+def _email_removed(booker_id: str, rows: list[dict], reason: str) -> BookingRemoved:
     """Tell the booker their booking was cancelled by the president, and why. Best effort: the
-    cancellation stands whether or not the email goes."""
+    cancellation stands whether or not the email goes; the outcome is returned."""
     key = get_settings().resend_api_key
     if not key:
-        return
+        log.error("booking removal email: RESEND_API_KEY is not set")
+        return BookingRemoved(email="no_key")
     try:
         email = get_supabase().auth.admin.get_user_by_id(booker_id).user.email
-    except Exception:  # noqa: BLE001 — no address, no email
+    except Exception as exc:  # noqa: BLE001 — no address, no email
         log.exception("booking removal: no email for %s", booker_id)
-        return
+        return BookingRemoved(email="no_address", detail=str(exc)[:200])
     if not email:
-        return
+        return BookingRemoved(email="no_address")
     first = rows[0]
     room = _ROOM_NAMES.get(first["room"], first["room"])
     whens = [_when(r) for r in rows]
@@ -431,7 +435,10 @@ def _email_removed(booker_id: str, rows: list[dict], reason: str) -> None:
             },
             timeout=10.0,
         )
-        if res.status_code >= 300:
-            log.error("booking removal email failed %s %s", res.status_code, res.text)
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
         log.exception("booking removal email failed")
+        return BookingRemoved(email="failed", detail=str(exc)[:200])
+    if res.status_code >= 300:
+        log.error("booking removal email failed %s %s", res.status_code, res.text)
+        return BookingRemoved(email="failed", detail=f"{res.status_code} {res.text}"[:200])
+    return BookingRemoved(email="sent")

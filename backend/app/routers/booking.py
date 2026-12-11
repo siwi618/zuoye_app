@@ -10,6 +10,7 @@ from app.schemas.booking import (
     BookingDefaults,
     BookingRead,
     BookingRemove,
+    BookingRemoved,
     BookingUpdate,
     Scope,
     SlotCheck,
@@ -74,8 +75,8 @@ def delete(user: CurrentUserDep, booking_id: UUID, scope: Scope = "one") -> Resp
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{booking_id}/remove", status_code=204)
-def remove(user: CurrentUserDep, booking_id: UUID, payload: BookingRemove) -> Response:
-    """The student council president cancels someone's booking; the booker is emailed why."""
-    svc.remove(user.id, str(booking_id), payload.scope, payload.reason)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/{booking_id}/remove", response_model=BookingRemoved)
+def remove(user: CurrentUserDep, booking_id: UUID, payload: BookingRemove) -> BookingRemoved:
+    """The student council president cancels someone's booking; the booker is emailed why, and
+    the answer says whether that email went."""
+    return svc.remove(user.id, str(booking_id), payload.scope, payload.reason)

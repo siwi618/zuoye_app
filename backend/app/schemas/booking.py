@@ -66,6 +66,15 @@ class BookingRemove(BaseModel):
     reason: _Reason
 
 
+class BookingRemoved(BaseModel):
+    """What happened to the email when the president cancelled a booking: sent; not sent because
+    the server has no Resend key, the booker has no address or Resend said no (detail says why);
+    or none was due (own: the president's own booking)."""
+
+    email: Literal["sent", "no_key", "no_address", "failed", "own"]
+    detail: str | None = None
+
+
 class BookingRead(BaseModel):
     id: str
     room: Room
