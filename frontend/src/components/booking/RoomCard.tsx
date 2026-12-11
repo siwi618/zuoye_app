@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Booking, Room } from '@/api/booking'
 import { CLOSES, OPENS, bj, hhmm, roomState, span, type RoomState } from '@/lib/booking'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/store/auth'
 
 const LOOK: Record<RoomState['kind'], { card: string; state: string }> = {
   busy: {
@@ -28,6 +29,15 @@ export function RoomCard({ room, bookings, now }: { room: Room; bookings: Bookin
   const look = LOOK[state.kind]
   const today = bj(now).date
   const shown = state.kind === 'busy' || state.kind === 'soon' ? state.booking : null
+  const userId = useAuthStore((s) => s.user?.id)
+  // Said to you when it's yours: your booking, or a meeting you're a member of.
+  const whose = !shown
+    ? ''
+    : shown.mine
+      ? 'mine'
+      : shown.members.some((m) => m.id === userId)
+        ? 'member'
+        : ''
 
   return (
     <Link
@@ -42,8 +52,10 @@ export function RoomCard({ room, bookings, now }: { room: Room; bookings: Bookin
         <span className={cn('inline-flex items-center gap-1.5 text-sm font-semibold', look.state)}>
           <span className="size-2 rounded-full bg-current" />
           {state.kind === 'soon'
-            ? t('booking.state.soon', { n: state.inMin })
-            : t(`booking.state.${state.kind}`)}
+            ? t(`booking.state.${whose ? `${whose}Soon` : 'soon'}`, { n: state.inMin })
+            : state.kind === 'busy' && whose
+              ? t(`booking.state.${whose}Busy`)
+              : t(`booking.state.${state.kind}`)}
         </span>
       </div>
 

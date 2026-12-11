@@ -28,6 +28,10 @@ export const en = {
     state: {
       busy: 'In use',
       soon: 'In use in {{n}} min',
+      mineBusy: 'Your booking is on',
+      mineSoon: 'Your booking in {{n}} min',
+      memberBusy: 'Your meeting is on',
+      memberSoon: 'Your meeting in {{n}} min',
       free: 'Free',
       closed: 'Closed',
     },

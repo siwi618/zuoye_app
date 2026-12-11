@@ -30,6 +30,10 @@ export const zh: Translations = {
     state: {
       busy: '正在使用',
       soon: '{{n}} 分钟后有人用',
+      mineBusy: '你的预约进行中',
+      mineSoon: '{{n}} 分钟后到你的预约',
+      memberBusy: '你参加的会议进行中',
+      memberSoon: '{{n}} 分钟后你有会议',
       free: '空闲',
       closed: '已关闭',
     },
