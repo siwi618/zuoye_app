@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Booking } from '@/api/booking'
 import { CLOSES, OPENS, STEP, bj, hhmm, span, weekday } from '@/lib/booking'
+import { DEPARTMENT_NAMES, DEPARTMENT_STYLE } from '@/lib/departments'
 import { cn } from '@/lib/utils'
 
 const PX = 0.62 // pixels per minute
@@ -105,16 +106,26 @@ export function WeekView({
                       onClick={(e) => onPickBooking(b, { x: e.clientX, y: e.clientY })}
                       className={cn(
                         'absolute inset-x-0.5 z-10 overflow-hidden rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-[11px] leading-tight',
-                        b.mine
-                          ? 'border-brand-600 bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-100'
-                          : 'border-slate-500 bg-slate-200/80 text-slate-700 dark:bg-slate-500/25 dark:text-slate-200',
+                        // By department; bookings from before departments as before (green yours, grey others').
+                        b.department
+                          ? DEPARTMENT_STYLE[b.department].block
+                          : b.mine
+                            ? 'border-brand-600 bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-100'
+                            : 'border-slate-500 bg-slate-200/80 text-slate-700 dark:bg-slate-500/25 dark:text-slate-200',
+                        b.department && b.mine && 'ring-[1.5px] ring-brand-600 ring-inset dark:ring-brand-400',
                         selected === b.id && 'ring-2 ring-foreground',
                       )}
                       style={{ top: (s.start - OPENS) * PX, height: Math.max((s.end - s.start) * PX, 14) }}
                     >
+                      {b.department && b.mine && (
+                        <span className="absolute top-0 right-0 hidden rounded-bl-md bg-brand-600 px-1 text-[10px] leading-[14px] font-semibold whitespace-nowrap text-white sm:block">
+                          {t('booking.mineTag')}
+                        </span>
+                      )}
                       {hhmm(s.start)}–{hhmm(s.end)}
                       <br />
                       {b.title}
+                      {b.department && ` · ${DEPARTMENT_NAMES[b.department]}`}
                     </button>
                   )
                 })}

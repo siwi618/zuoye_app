@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Booking, Room } from '@/api/booking'
 import { CLOSES, OPENS, bj, hhmm, roomState, span, type RoomState } from '@/lib/booking'
+import { DepartmentPill } from '@/components/booking/Department'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth'
 import { CoralWait } from '@/components/CoralWait'
@@ -74,8 +75,11 @@ export function RoomCard({
       <div className="rounded-xl bg-background/70 px-3 py-2.5 text-sm">
         {shown ? (
           <>
-            <p className="truncate">
-              <b>{shown.booker_name}</b> · {shown.title}
+            <p className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate">
+                <b>{shown.booker_name}</b> · {shown.title}
+              </span>
+              <DepartmentPill department={shown.department} />
             </p>
             <p className="truncate text-muted-foreground">
               {hhmm(span(shown).start)}–{hhmm(span(shown).end)} · {shown.contact}

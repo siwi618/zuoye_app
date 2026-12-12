@@ -9,6 +9,8 @@ export type Room = 'large' | 'small' | 'dance'
 export const ROOMS: readonly Room[] = ['large', 'small', 'dance']
 // Changing or cancelling one week of a 「本月每周 X」: just that one, or it and the weeks after.
 export type Scope = 'one' | 'following'
+// Whose meeting it is (migration 0040); bookings made before have none.
+export type Department = 'ib' | 'alevel' | 'sifls'
 
 export interface Slot {
   starts_at: string
@@ -23,6 +25,7 @@ export interface Booking extends Slot {
   contact: string
   members: CouncilPerson[]
   member_names: string[]
+  department: Department | null
   series_id: string | null
   series_index: number | null // 1-based week within its 「本月每周 X」
   series_total: number | null
@@ -42,11 +45,13 @@ export interface BookingFields {
   contact: string
   member_ids: string[]
   member_names: string[]
+  department: Department
 }
 
 export interface BookingDefaults {
   booker_name: string
   contact: string
+  department: Department | null // of the caller's last booking
 }
 
 export const BOOKINGS_KEY = ['bookings'] as const

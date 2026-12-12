@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { CancelDialog } from '@/components/booking/CancelDialog'
 import { MemberPicker } from '@/components/booking/MemberPicker'
 import { WeekView, type Draft } from '@/components/booking/WeekView'
+import { DepartmentEmblem, DepartmentPill } from '@/components/booking/Department'
+import { DEPARTMENTS, DEPARTMENT_NAMES, DEPARTMENT_STYLE } from '@/lib/departments'
 import {
   BOOKINGS_KEY,
   ROOMS,
@@ -20,6 +22,7 @@ import {
   useBookings,
   useMyBookings,
   type Booking,
+  type Department,
   type Room,
   type Scope,
   type Slot,
@@ -54,6 +57,7 @@ interface Carry {
   names: string[]
   booker: string
   contact: string
+  department: Department | null
 }
 
 interface Time {
@@ -109,6 +113,7 @@ function RoomPage({ room }: { room: Room }) {
       names: editing.member_names,
       booker: editing.booker_name,
       contact: editing.contact,
+      department: editing.department,
     }
   } else {
     init = {
@@ -118,6 +123,7 @@ function RoomPage({ room }: { room: Room }) {
       names: [],
       booker: defaults.data?.booker_name ?? '',
       contact: defaults.data?.contact ?? '',
+      department: defaults.data?.department ?? null,
     }
   }
   return (
@@ -160,6 +166,7 @@ function Editor({
   const [names, setNames] = useState<string[]>(init.names)
   const [booker, setBooker] = useState(init.booker)
   const [contact, setContact] = useState(init.contact)
+  const [department, setDepartment] = useState<Department | null>(init.department)
   const [repeat, setRepeat] = useState(false)
   const [skipped, setSkipped] = useState<string[]>([])
   const [overrides, setOverrides] = useState<Record<string, [number, number]>>({})
@@ -259,6 +266,7 @@ function Editor({
     contact: contact.trim(),
     member_ids: people.map((p) => p.id),
     member_names: names,
+    department: department!, // ready only once one is chosen
   })
 
   const submit = async () => {
@@ -293,10 +301,11 @@ function Editor({
 
   const goRoom = (r: Room) =>
     navigate(`/tools/booking/${r}${editId ? `?edit=${editId}` : ''}`, {
-      state: { ...time, title, people, names, booker, contact } satisfies Carry,
+      state: { ...time, title, people, names, booker, contact, department } satisfies Carry,
     })
 
-  const ready = valid && !!checks && !anyClash && !!title.trim() && !!booker.trim() && !!contact.trim()
+  const ready =
+    valid && !!checks && !anyClash && !!title.trim() && !!booker.trim() && !!contact.trim() && !!department
 
   return (
     <div className="space-y-5">
@@ -482,6 +491,33 @@ function Editor({
 
             <div className="space-y-1.5">
               <Label>
+                {t('booking.form.department')}{' '}
+                <span className="font-normal text-muted-foreground">{t('booking.form.departmentHint')}</span>
+              </Label>
+              <div role="radiogroup" className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1 text-sm">
+                {DEPARTMENTS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={department === d}
+                    onClick={() => setDepartment(d)}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-transparent py-1.5 font-semibold transition-colors',
+                      department === d
+                        ? cn('bg-background text-foreground shadow-sm', DEPARTMENT_STYLE[d].chosen)
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <DepartmentEmblem department={d} className={cn('size-4', DEPARTMENT_STYLE[d].text)} />
+                    {DEPARTMENT_NAMES[d]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>
                 {t('booking.form.members')}{' '}
                 <span className="font-normal text-muted-foreground">{t('booking.form.membersHint')}</span>
               </Label>
@@ -661,7 +697,7 @@ function CheckPanel({
             return (
               <div key={b.id} className="rounded-lg bg-background px-3 py-2 text-sm text-foreground">
                 {multi && <b>{times[i].date.slice(5)} {t(`booking.weekdays.${weekday(times[i].date)}`)} · </b>}
-                <b>{b.booker_name}</b> · {b.title}
+                <b>{b.booker_name}</b> · {b.title} <DepartmentPill department={b.department} />
                 <br />
                 <span className="text-muted-foreground">
                   {s.date.slice(5)} {hhmm(s.start)}–{hhmm(s.end)} · {b.contact}
@@ -758,7 +794,9 @@ function Popover({
         >
           <X className="size-4" />
         </button>
-        <p className="pr-6 font-semibold">{b.title}</p>
+        <p className="pr-6 font-semibold">
+          {b.title} <DepartmentPill department={b.department} />
+        </p>
         <p className="text-muted-foreground">
           {s.date.slice(5)} {t(`booking.weekdays.${weekday(s.date)}`)} {hhmm(s.start)}–{hhmm(s.end)}
           {b.series_total && b.series_total > 1

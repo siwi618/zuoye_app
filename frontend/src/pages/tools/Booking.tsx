@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { CancelDialog } from '@/components/booking/CancelDialog'
 import { RoomCard } from '@/components/booking/RoomCard'
+import { DepartmentPill } from '@/components/booking/Department'
 import { ROOMS, useBookings, useMyBookings, type Booking } from '@/api/booking'
 import { addDays, bj, hhmm, isoAt, span, useNow, weekday } from '@/lib/booking'
 import { CoralWait } from '@/components/CoralWait'
@@ -146,6 +147,7 @@ function Row({
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-1.5">
           <b className="truncate">{b.title}</b>
+          <DepartmentPill department={b.department} />
           {b.series_total && b.series_total > 1 && (
             <span className="rounded-md bg-brand-100 px-1.5 text-[11px] font-semibold text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
               {t('booking.weekly', { day: t(`booking.weekdays.${weekday(s.date)}`) })} ·{' '}
