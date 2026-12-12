@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, status
+from postgrest.exceptions import APIError
 from pydantic import BaseModel
 
 from app.deps import CurrentUserDep
@@ -16,6 +17,7 @@ from app.schemas.profile import (
 )
 from app.services import badges
 from app.services.moderation import ensure_allowed
+from app.services.names import NAME_TAKEN, display_name_taken
 from app.supabase_client import get_supabase
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -88,20 +90,29 @@ def update_my_profile(payload: MyProfileUpdate, user: CurrentUserDep) -> MyProfi
 
 @router.put("/name", response_model=MyProfile)
 def change_my_name(payload: NameUpdate, user: CurrentUserDep) -> MyProfile:
-    """Rename yourself — once every NAME_CHANGE_DAYS days, and the name is moderated."""
+    """Rename yourself — once every NAME_CHANGE_DAYS days, to a name nobody else has (409
+    name_taken), and the name is moderated."""
     current = _read_profile(user.id)
     if payload.display_name == current.display_name:
         return current
     if current.next_name_change_at:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=NAME_CHANGE_TOO_SOON)
+    if display_name_taken(payload.display_name, user.id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NAME_TAKEN)
     moderated = ensure_allowed(payload.display_name)
 
     db = get_supabase()
-    db.table("profiles").update({
-        "display_name": payload.display_name,
-        "display_name_changed_at": datetime.now(timezone.utc).isoformat(),
-        "moderated": moderated,
-    }).eq("id", user.id).execute()
+    try:
+        db.table("profiles").update({
+            "display_name": payload.display_name,
+            "display_name_changed_at": datetime.now(timezone.utc).isoformat(),
+            "moderated": moderated,
+        }).eq("id", user.id).execute()
+    except APIError as exc:
+        # Someone took it between the check and now (profiles_display_name_key).
+        if exc.code == "23505":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NAME_TAKEN) from exc
+        raise
     # The header reads the name from the session's user_metadata; keep it in sync.
     db.auth.admin.update_user_by_id(user.id, {"user_metadata": {"display_name": payload.display_name}})
     return _read_profile(user.id)
