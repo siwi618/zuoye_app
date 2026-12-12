@@ -509,7 +509,7 @@ function Editor({
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    <DepartmentEmblem department={d} className={cn('size-4', DEPARTMENT_STYLE[d].text)} />
+                    <DepartmentEmblem department={d} className="size-4" />
                     {DEPARTMENT_NAMES[d]}
                   </button>
                 ))}
