@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
+import { SuggestBox } from '@/components/SuggestBox'
 import { SignIn } from '@/pages/SignIn'
 import { SignUp } from '@/pages/SignUp'
 import { ForgotPassword } from '@/pages/ForgotPassword'
@@ -44,6 +45,9 @@ const BookingRoom = lazy(() =>
 const Cas = lazy(() => import('@/pages/Cas').then((m) => ({ default: m.Cas })))
 const CasApply = lazy(() => import('@/pages/CasApply').then((m) => ({ default: m.CasApply })))
 const Council = lazy(() => import('@/pages/Council').then((m) => ({ default: m.Council })))
+const Suggestions = lazy(() =>
+  import('@/pages/Suggestions').then((m) => ({ default: m.Suggestions })),
+)
 const Guide = lazy(() => import('@/pages/tools/Guide').then((m) => ({ default: m.Guide })))
 const GuideEvent = lazy(() =>
   import('@/pages/tools/GuideEvent').then((m) => ({ default: m.GuideEvent })),
@@ -116,12 +120,20 @@ export default function App() {
             <Route path="/cas" element={later(<Cas />)} />
             <Route path="/cas/clubs/new" element={later(<CasApply />)} />
             <Route path="/council" element={later(<Council />)} />
+            <Route path="/suggestions" element={later(<Suggestions />)} />
           </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {/* 意见箱: on every page, signed in or not (not on /connect, a partner's sign-in). */}
+      <SuggestBoxOutsideConnect />
       <Toaster richColors position="top-center" />
     </BrowserRouter>
   )
+}
+
+function SuggestBoxOutsideConnect() {
+  const { pathname } = useLocation()
+  return pathname === '/connect' ? null : <SuggestBox />
 }

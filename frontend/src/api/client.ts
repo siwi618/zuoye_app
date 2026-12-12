@@ -35,6 +35,12 @@ const KNOWN_ERRORS: Record<string, string> = {
   invalid_badge_code: 'profile.badgeCodeInvalid',
   badge_already_have: 'profile.badgeAlreadyHave',
   badge_too_many_attempts: 'profile.badgeTooMany',
+  suggestion_too_many: 'suggest.errors.tooMany',
+  suggestion_empty: 'suggest.errors.empty',
+  maintainer_required: 'suggest.errors.notMaintainer',
+  maintainer_already: 'suggest.errors.already',
+  maintainers_full: 'suggest.errors.full',
+  maintainer_last: 'suggest.errors.last',
 }
 
 async function authHeader(): Promise<Record<string, string>> {

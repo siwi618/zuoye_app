@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Award, Languages, LogOut, UserRound } from 'lucide-react'
+import { Award, Languages, LogOut, MessageSquareText, UserRound } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +18,7 @@ import { ReviewReminder } from '@/components/ReviewReminder'
 import { useHasNewBadges } from '@/api/profile'
 import { useCouncil } from '@/api/guide'
 import { useCasMe } from '@/api/cas'
+import { useSuggestionDots } from '@/api/suggestions'
 import { RedDot } from '@/components/RedDot'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
@@ -38,6 +39,10 @@ export function AppLayout() {
   }
 
   const newBadges = useHasNewBadges()
+  // Site maintainers (migration 0041): 意见箱 in the avatar menu, with a dot while any are new.
+  const suggest = useSuggestionDots(!!user).data
+  const suggestWaiting = suggest?.maintainer ? suggest.waiting : 0
+  const avatarDot = newBadges || suggestWaiting > 0
   // 「学生会」 shows after 排行榜 only for the student council (migration 0034).
   const onCouncil = !!useCouncil(!!user).data?.role
   // One list for the desktop bar and the phone row below it.
@@ -113,7 +118,9 @@ export function AppLayout() {
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  aria-label={newBadges ? t('nav.newBadge') : undefined}
+                  aria-label={
+                    newBadges ? t('nav.newBadge') : suggestWaiting > 0 ? t('suggest.waiting', { n: suggestWaiting }) : undefined
+                  }
                   className="relative h-10 w-10 rounded-full p-0 ring-1 ring-border hover:ring-primary/50"
                 >
                   <Avatar className="size-9">
@@ -121,7 +128,7 @@ export function AppLayout() {
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  {newBadges && <RedDot className="absolute top-0 right-0" />}
+                  {avatarDot && <RedDot className="absolute top-0 right-0" />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 rounded-xl">
@@ -145,6 +152,17 @@ export function AppLayout() {
                   {t('nav.badges')}
                   {newBadges && <RedDot className="ml-auto" label={t('nav.newBadge')} />}
                 </DropdownMenuItem>
+                {suggest?.maintainer && (
+                  <DropdownMenuItem onClick={() => navigate('/suggestions')}>
+                    <MessageSquareText className="mr-2 size-4" />
+                    {t('suggest.menu')}
+                    {suggestWaiting > 0 && (
+                      <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
+                        {suggestWaiting}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={handleSignOut}>
                   <LogOut className="mr-2 size-4" />
                   {t('nav.signOut')}
