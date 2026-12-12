@@ -1,4 +1,4 @@
-"""场地预约 (migration 0037): the big and small meeting rooms and the dance studio.
+"""场地预约 (migrations 0037, 0040): the big and small meeting rooms and the dance studio.
 
 Anyone signed in books, first come first served: any half hours from 7:30 to 22:00 Beijing, within
 one day. A 「本月每周 X」 is several rows sharing series_id, booked together or not at all. The
@@ -41,7 +41,7 @@ _TABLE = "room_bookings"
 _EXCLUSION_VIOLATION = "23P01"
 _FIELDS = (
     "id,series_id,room,starts_at,ends_at,title,booker_name,contact,member_ids,member_names,"
-    "created_by"
+    "department,created_by"
 )
 
 BEIJING = timezone(timedelta(hours=8))  # no daylight saving
@@ -61,6 +61,7 @@ NOT_ALLOWED = "booking_not_allowed"  # not the booker (or, to cancel anyone's, t
 
 # English names of the rooms, as on the site (emails are in English).
 _ROOM_NAMES = {"large": "Big Meeting Room", "small": "Small Meeting Room", "dance": "Dance Studio"}
+_DEPARTMENT_NAMES = {"ib": "IB", "alevel": "A-Level", "sifls": "SIFLS"}
 
 
 # ---- times -------------------------------------------------------------------------------------
@@ -140,6 +141,7 @@ def _reads(rows: list[dict], user_id: str) -> list[BookingRead]:
                 contact=r["contact"],
                 members=[found[m] for m in r.get("member_ids") or [] if m in found],
                 member_names=r.get("member_names") or [],
+                department=r.get("department"),
                 series_id=r.get("series_id"),
                 series_index=week.index(r["id"]) + 1 if r["id"] in week else None,
                 series_total=len(week) or None,
@@ -171,9 +173,11 @@ def mine(user_id: str, past: bool) -> list[BookingRead]:
 
 
 def defaults(user_id: str, email: str | None) -> BookingDefaults:
-    """The name and contact of the caller's last booking, or their nickname and email."""
+    """The name, contact and department of the caller's last booking, or their nickname and
+    email."""
     rows = (
-        get_supabase().table(_TABLE).select("booker_name,contact").eq("created_by", user_id)
+        get_supabase().table(_TABLE).select("booker_name,contact,department")
+        .eq("created_by", user_id)
         .order("created_at", desc=True).limit(1).execute().data
     )
     if rows:
@@ -273,6 +277,7 @@ def _fields(user_id: str, payload: BookingFields) -> dict:
         "contact": payload.contact,
         "member_ids": [m for m in ids if m in found],
         "member_names": list(dict.fromkeys(payload.member_names)),
+        "department": payload.department,
     }
 
 
@@ -416,17 +421,22 @@ def _email_removed(booker_id: str, rows: list[dict], reason: str) -> BookingRemo
     whens = [_when(r) for r in rows]
     link = "https://studycoral.com/booking"
     times = "this booking" if len(whens) == 1 else f"these {len(whens)} bookings"
-    subject = f'Coral Study: your booking "{first["title"]}" ({room}) was cancelled'
+    dept = _DEPARTMENT_NAMES.get(first.get("department") or "")
+    meeting = f"the {dept} meeting" if dept else "the meeting"
+    subject = (
+        f'Coral Study: your booking "{first["title"]}" '
+        f"({f'{dept}, ' if dept else ''}{room}) was cancelled"
+    )
     text = (
         f"Hi {first['booker_name']},\n\nThe student council president cancelled {times} "
-        f'of the {room} for "{first["title"]}" on Coral Study (Beijing time):\n'
+        f'of the {room} for {meeting} "{first["title"]}" on Coral Study (Beijing time):\n'
         + "\n".join(f"- {w}" for w in whens)
         + f"\n\nReason: {reason}\n\nYou can book again if you need to: {link}"
     )
     html = (
         f"<p>Hi {escape(first['booker_name'])},</p>"
         f"<p>The student council president cancelled {times} of the <b>{room}</b> for "
-        f"<b>“{escape(first['title'])}”</b> on Coral Study (Beijing time):</p>"
+        f"{meeting} <b>“{escape(first['title'])}”</b> on Coral Study (Beijing time):</p>"
         "<ul>" + "".join(f"<li>{w}</li>" for w in whens) + "</ul>"
         f"<p>Reason: {escape(reason)}</p>"
         f'<p><a href="{link}">Book again if you need to</a></p>'

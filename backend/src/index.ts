@@ -153,6 +153,8 @@ const ROOM_NAMES: Record<string, string> = {
   small: 'Small Meeting Room',
   dance: 'Dance Studio',
 }
+// Whose meeting it is (migration 0040); bookings made before have none.
+const DEPARTMENT_NAMES: Record<string, string> = { ib: 'IB', alevel: 'A-Level', sifls: 'SIFLS' }
 
 const BJ_DAY = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Shanghai', weekday: 'long', day: 'numeric', month: 'long',
@@ -201,6 +203,7 @@ async function runBookingReminders(env: Env): Promise<void> {
     room: string
     starts_at: string
     ends_at: string
+    department: string | null
   }[]
   if (rows.length === 0) return
   const now = new Date()
@@ -212,20 +215,22 @@ async function runBookingReminders(env: Env): Promise<void> {
     const when = `${BJ_DAY.format(start)}, ${BJ_TIME.format(start)}–${BJ_TIME.format(end)}`
     const day = dayWord(start, now)
     const left = timeLeft(start, now)
+    const dept = r.department ? DEPARTMENT_NAMES[r.department] : undefined
+    const meeting = dept ? `the ${dept} meeting` : 'the meeting'
     const footer =
       `You're getting this because ${r.booker_name} added you to this booking on Coral Study. ` +
       `Reminders go out 24 hours, 5 hours and 1 hour before.`
     return {
       from: 'Coral Study <noreply@studycoral.com>',
       to: [r.email],
-      subject: `Reminder: "${r.title}" ${day} at ${BJ_TIME.format(start)}, ${room}`,
+      subject: `Reminder: ${dept ? `${dept} ` : ''}"${r.title}" ${day} at ${BJ_TIME.format(start)}, ${room}`,
       text:
-        `Hi ${r.display_name},\n\n${r.booker_name} invited you to the meeting "${r.title}". ` +
+        `Hi ${r.display_name},\n\n${r.booker_name} invited you to ${meeting} "${r.title}". ` +
         `Please remember to arrive at the ${room} on time:\n\n${when} (Beijing time)\n` +
         `It starts in ${left}.\n\nSee the bookings: ${link}\n\n${footer}`,
       html:
         `<p>Hi ${escapeHtml(r.display_name)},</p>` +
-        `<p>${escapeHtml(r.booker_name)} invited you to the meeting <b>“${escapeHtml(r.title)}”</b>. ` +
+        `<p>${escapeHtml(r.booker_name)} invited you to ${meeting} <b>“${escapeHtml(r.title)}”</b>. ` +
         `Please remember to arrive at the <b>${room}</b> on time:</p>` +
         `<p style="font-size:16px"><b>${when}</b> (Beijing time)<br>It starts in ${left}.</p>` +
         `<p><a href="${link}">See the bookings</a></p>` +

@@ -1,4 +1,4 @@
-"""场地预约 (migration 0037)."""
+"""场地预约 (migrations 0037, 0040)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -12,6 +12,8 @@ Room = Literal["large", "small", "dance"]
 ROOMS: tuple[Room, ...] = ("large", "small", "dance")
 # Changing or cancelling one week of a 「本月每周 X」: just that one, or it and the weeks after.
 Scope = Literal["one", "following"]
+# Whose meeting it is: IB, A-Level or SIFLS (migration 0040). Bookings made before have none.
+Department = Literal["ib", "alevel", "sifls"]
 
 _Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 _Booker = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
@@ -31,6 +33,8 @@ class BookingFields(BaseModel):
     contact: _Contact
     member_ids: list[UUID] = Field(default=[], max_length=30)
     member_names: list[_MemberName] = Field(default=[], max_length=30)
+    # The site always sends one; None only keeps an older page (or an older booking) working.
+    department: Department | None = None
 
 
 class BookingCreate(BookingFields):
@@ -85,6 +89,7 @@ class BookingRead(BaseModel):
     contact: str
     members: list[CouncilPerson] = []
     member_names: list[str] = []
+    department: Department | None = None
     series_id: str | None = None
     series_index: int | None = None  # 1-based week within its 「本月每周 X」
     series_total: int | None = None
@@ -102,8 +107,9 @@ class SlotCheck(BaseModel):
 
 
 class BookingDefaults(BaseModel):
-    """What the booking form fills in: the name and contact of the caller's last booking, or
-    their nickname and email."""
+    """What the booking form fills in: the name, contact and department of the caller's last
+    booking, or their nickname and email (and no department)."""
 
     booker_name: str
     contact: str
+    department: Department | None = None
