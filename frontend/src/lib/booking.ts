@@ -3,10 +3,11 @@ import type { TFunction } from 'i18next'
 import type { Booking, Slot } from '@/api/booking'
 
 // 场地预约 times are Beijing (UTC+8, no daylight saving): a day as 'YYYY-MM-DD' and a time as
-// minutes since midnight. Rooms open 7:30–22:00; times go in 5-minute steps.
+// minutes since midnight. Rooms open 7:30–22:00; times go in half hours (the teachers asked; older
+// bookings may still sit on 5-minute times).
 export const OPENS = 7 * 60 + 30
 export const CLOSES = 22 * 60
-export const STEP = 5
+export const STEP = 30
 // A room turns yellow when someone has it within this many minutes.
 export const SOON = 60
 

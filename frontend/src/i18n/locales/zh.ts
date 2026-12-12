@@ -75,7 +75,7 @@ export const zh: Translations = {
       title: '会议主题',
       titlePlaceholder: '如：高二物理组教研',
       time: '时间',
-      timeHint: '5 分钟为单位，开始结束随便选',
+      timeHint: '半小时为单位，开始结束随便选',
       start: '开始时间',
       end: '结束时间',
       length: '共 {{len}}',
@@ -147,7 +147,7 @@ export const zh: Translations = {
     },
     errors: {
       taken: '这个时段刚被别人约走了，看看红框里的推荐时间吧。',
-      badTime: '时间不对：要在 7:30–22:00 之内、同一天、5 分钟为单位，而且还没过。',
+      badTime: '时间不对：要在 7:30–22:00 之内、同一天、半小时为单位，而且还没过。',
       notAllowed: '只有预约人能改这条预约。',
     },
   },

@@ -73,7 +73,7 @@ export const en = {
       title: 'Meeting topic',
       titlePlaceholder: 'e.g. Physics department meeting',
       time: 'Time',
-      timeHint: 'any start and end, in 5-minute steps',
+      timeHint: 'any start and end, in half hours',
       start: 'Start',
       end: 'End',
       length: '{{len}} in all',
@@ -145,7 +145,7 @@ export const en = {
     },
     errors: {
       taken: 'Someone just booked that time: see the suggested times in the red box.',
-      badTime: 'That time won\'t do: 7:30–22:00, one day, 5-minute steps, not over yet.',
+      badTime: 'That time won\'t do: 7:30–22:00, one day, half hours, not over yet.',
       notAllowed: 'Only the booker can change this booking.',
     },
   },

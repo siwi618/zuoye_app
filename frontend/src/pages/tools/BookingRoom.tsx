@@ -72,6 +72,9 @@ function firstTime(now: number): Time {
 
 const STARTS = Array.from({ length: (CLOSES - OPENS) / STEP }, (_, i) => OPENS + i * STEP)
 
+// A length in whole steps, at least one (an old booking may be 25 minutes long).
+const roundUp = (len: number) => Math.max(Math.ceil(len / STEP), 1) * STEP
+
 // One room (/tools/booking/:room): its week, and the form to book it (?edit=id changes one of yours).
 export function BookingRoom() {
   const { room: param } = useParams()
@@ -233,7 +236,7 @@ function Editor({
     if (date < weekStart || date > addDays(weekStart, 6)) setWeekStart(date < today ? today : date)
   }
   const setStart = (start: number) =>
-    setTime((x) => ({ ...x, start, end: Math.min(start + Math.max(x.end - x.start, STEP), CLOSES) }))
+    setTime((x) => ({ ...x, start, end: Math.min(start + roundUp(x.end - x.start), CLOSES) }))
   const applySlot = (s: Slot) => {
     const x = span(s)
     setTime({ date: x.date, start: x.start, end: x.end })
@@ -241,7 +244,7 @@ function Editor({
 
   const pickTime = (date: string, min: number) => {
     if (date < today || (editing && later.length > 1 && date !== time.date)) return
-    const len = Math.max(time.end - time.start, 30)
+    const len = roundUp(time.end - time.start)
     setTime({ date, start: min, end: Math.min(min + len, CLOSES) })
     if (date !== time.date) {
       setSkipped([])
@@ -574,6 +577,8 @@ function TimeSelect({
   onChange: (m: number) => void
   label: string
 }) {
+  // An old booking may start or end between the half hours: keep its time in the list.
+  const list = options.includes(value) ? options : [...options, value].sort((a, b) => a - b)
   return (
     <select
       aria-label={label}
@@ -581,7 +586,7 @@ function TimeSelect({
       onChange={(e) => onChange(Number(e.target.value))}
       className="h-10 rounded-md border border-input bg-background px-2 text-sm tabular-nums"
     >
-      {options.map((m) => (
+      {list.map((m) => (
         <option key={m} value={m}>
           {hhmm(m)}
         </option>
