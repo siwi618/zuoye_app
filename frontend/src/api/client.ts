@@ -12,6 +12,7 @@ const KNOWN_ERRORS: Record<string, string> = {
   unreadable_video: 'media.unreadable',
   video_disabled: 'media.videoDisabled',
   name_change_too_soon: 'profile.nameTooSoon',
+  name_taken: 'profile.nameTaken',
   quote_cited: 'tools.literature.quoteCited',
   invalid_analysis: 'tools.literature.invalidAnalysis',
   work_exists: 'tools.literature.workExists',
@@ -42,12 +43,16 @@ async function authHeader(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-export async function checkDisplayName(displayName: string): Promise<boolean> {
-  const { allowed } = await apiFetch<{ allowed: boolean }>('/moderation/display-name', {
+// Before signing up: is the name allowed, and is it free? (Names are unique, case and spaces
+// ignored: migration 0039. taken is missing from older backends.)
+export async function checkDisplayName(
+  displayName: string,
+): Promise<{ allowed: boolean; taken: boolean }> {
+  const r = await apiFetch<{ allowed: boolean; taken?: boolean }>('/moderation/display-name', {
     method: 'POST',
     body: JSON.stringify({ display_name: displayName }),
   })
-  return allowed
+  return { allowed: r.allowed, taken: !!r.taken }
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {

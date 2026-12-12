@@ -25,9 +25,9 @@ export function SignUp() {
     setSubmitting(true)
     const to = returnPath(location.state)
     try {
-      if (!(await checkDisplayName(displayName))) {
-        throw new Error(t('auth.displayNameRejected'))
-      }
+      const name = await checkDisplayName(displayName)
+      if (name.taken) throw new Error(t('auth.displayNameTaken', { name: displayName.trim() }))
+      if (!name.allowed) throw new Error(t('auth.displayNameRejected'))
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
