@@ -61,7 +61,7 @@ export function MemberPicker({
         {people.map((p) => (
           <span
             key={p.id}
-            className="inline-flex items-center gap-1 rounded-full bg-brand-100 py-0.5 pr-1 pl-1 text-xs font-medium text-brand-800 dark:bg-brand-500/20 dark:text-brand-100"
+            className="inline-flex items-center gap-1 rounded-full bg-brand-100 py-0.5 pr-1 pl-1 text-xs font-medium text-brand-700"
           >
             <span className="grid size-5 place-items-center rounded-full bg-brand-600 text-[10px] text-white">
               {p.display_name.slice(0, 1)}
@@ -137,7 +137,7 @@ export function MemberPicker({
                 onClick={() => addPerson(p)}
                 className={cn(
                   'flex w-full items-center gap-2 px-3 py-2 text-left',
-                  hi === i && 'bg-brand-50 dark:bg-brand-500/10',
+                  hi === i && 'bg-brand-50',
                 )}
               >
                 <span className="grid size-6 place-items-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700">
@@ -156,7 +156,7 @@ export function MemberPicker({
               onClick={addText}
               className={cn(
                 'w-full px-3 py-2 text-left text-muted-foreground',
-                hi === options.length && 'bg-brand-50 dark:bg-brand-500/10',
+                hi === options.length && 'bg-brand-50',
               )}
             >
               {t('booking.form.addText', { text })}

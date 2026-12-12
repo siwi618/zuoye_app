@@ -115,7 +115,7 @@ export function RoomCard({
       {state.kind !== 'closed' && (
         <DayBar bookings={bookings.filter((b) => span(b).date === today)} now={bj(now).min} />
       )}
-      <span className="mt-auto text-sm font-semibold text-brand-700 dark:text-brand-300">
+      <span className="mt-auto text-sm font-semibold text-brand-700">
         {t('booking.open')} ›
       </span>
     </Link>

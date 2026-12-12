@@ -49,7 +49,7 @@ export const TIER_STYLE: Record<
     card: 'border-brand-100 from-brand-50 dark:border-brand-700/40 dark:from-brand-700/15',
     medal: 'from-brand-600 to-brand-700 ring-brand-100 dark:ring-brand-700/40',
     chip: 'bg-brand-100 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100',
-    ring: 'ring-brand-500/60',
+    ring: 'ring-brand-600/60',
     wearing: 'bg-primary text-primary-foreground',
     tag: 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-700/50 dark:bg-brand-700/20 dark:text-brand-100',
   },

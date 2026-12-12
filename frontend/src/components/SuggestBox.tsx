@@ -201,7 +201,7 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
                 className={cn(
                   'flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2 text-xs transition-colors',
                   kind === k
-                    ? 'border-brand-600 bg-brand-50 font-semibold dark:bg-brand-500/15'
+                    ? 'border-brand-600 bg-brand-50 font-semibold'
                     : 'border-border hover:border-brand-600/50 hover:bg-brand-50/60',
                 )}
               >
@@ -274,7 +274,7 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
               className={cn(
                 'flex cursor-pointer items-start gap-2 rounded-xl border-[1.5px] px-3 py-2 text-left transition-colors',
                 anonymous === a
-                  ? 'border-brand-600 bg-brand-50 dark:bg-brand-500/15'
+                  ? 'border-brand-600 bg-brand-50'
                   : 'border-border hover:border-brand-600/50 hover:bg-brand-50/60',
               )}
             >
@@ -333,8 +333,8 @@ function Mine() {
             </div>
             <p className="whitespace-pre-wrap break-words">{s.body}</p>
             {s.reply && (
-              <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs whitespace-pre-wrap dark:bg-brand-500/15">
-                <b className="text-brand-700 dark:text-brand-300">{t('suggest.replyFrom')}</b>
+              <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs whitespace-pre-wrap">
+                <b className="text-brand-700">{t('suggest.replyFrom')}</b>
                 {s.reply}
               </p>
             )}

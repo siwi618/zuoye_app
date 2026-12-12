@@ -110,9 +110,9 @@ export function WeekView({
                         b.department
                           ? DEPARTMENT_STYLE[b.department].block
                           : b.mine
-                            ? 'border-brand-600 bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-100'
+                            ? 'border-brand-600 bg-brand-100 text-brand-700'
                             : 'border-slate-500 bg-slate-200/80 text-slate-700 dark:bg-slate-500/25 dark:text-slate-200',
-                        b.department && b.mine && 'ring-[1.5px] ring-brand-600 ring-inset dark:ring-brand-400',
+                        b.department && b.mine && 'ring-[1.5px] ring-brand-600 ring-inset',
                         selected === b.id && 'ring-2 ring-foreground',
                       )}
                       style={{ top: (s.start - OPENS) * PX, height: Math.max((s.end - s.start) * PX, 14) }}
@@ -138,7 +138,7 @@ export function WeekView({
                       'pointer-events-none absolute inset-x-0.5 z-[15] overflow-hidden rounded-md border-2 border-dashed px-1.5 py-0.5 text-[11px] leading-tight font-semibold',
                       x.clash
                         ? 'border-red-500 bg-red-100/70 text-red-700 dark:bg-red-500/20 dark:text-red-200'
-                        : 'border-brand-600 bg-brand-100/70 text-brand-800 dark:bg-brand-500/20 dark:text-brand-100',
+                        : 'border-brand-600 bg-brand-100/70 text-brand-700',
                     )}
                     style={{ top: (x.start - OPENS) * PX, height: Math.max((x.end - x.start) * PX, 14) }}
                   >

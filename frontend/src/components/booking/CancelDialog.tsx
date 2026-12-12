@@ -97,7 +97,7 @@ export function CancelDialog({
                     onClick={() => setScope(s)}
                     className={cn(
                       'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm',
-                      scope === s && 'border-primary bg-brand-50 dark:bg-brand-500/10',
+                      scope === s && 'border-primary bg-brand-50',
                     )}
                   >
                     <span

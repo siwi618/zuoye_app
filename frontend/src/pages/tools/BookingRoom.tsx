@@ -678,7 +678,7 @@ function CheckPanel({
         onClick={() => onUse(i, s)}
         className="flex w-full items-center justify-between rounded-lg border bg-background px-3 py-1.5 text-left text-sm hover:border-primary"
       >
-        <b className="text-brand-700 tabular-nums dark:text-brand-300">
+        <b className="text-brand-700 tabular-nums">
           {hhmm(span(s).start)}–{hhmm(span(s).end)}
         </b>
         <span className="text-xs text-muted-foreground">{tag}</span>
@@ -731,7 +731,7 @@ function CheckPanel({
                     onClick={() => onRoom(r)}
                     className="flex w-full items-center justify-between rounded-lg border bg-background px-3 py-1.5 text-left text-sm hover:border-primary"
                   >
-                    <b className="text-brand-700 dark:text-brand-300">
+                    <b className="text-brand-700">
                       {t(`booking.rooms.${r}`)} {hhmm(times[0].start)}–{hhmm(times[0].end)}
                     </b>
                     <span className="text-xs text-muted-foreground">{t('booking.check.freeThen')}</span>

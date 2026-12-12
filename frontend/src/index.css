@@ -15,7 +15,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.02 200);
 
-  /* brand — mint / teal */
+  /* brand — mint / teal. Only 50, 100, 200, 600 and 700 exist: brand-300 / 500 / 800 and the
+     like make no CSS at all, silently. Each one already changes for .dark below, so a brand class
+     needs no dark: partner; for a shade in between, use opacity (border-brand-600/50). */
   --primary: oklch(0.68 0.13 175);               /* main mint */
   --primary-foreground: oklch(0.99 0.01 170);
   --brand-50: oklch(0.97 0.025 175);

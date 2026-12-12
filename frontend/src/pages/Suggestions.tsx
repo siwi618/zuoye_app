@@ -84,7 +84,7 @@ function Box() {
               'rounded-full border px-3 py-1 text-sm',
               'cursor-pointer transition-colors',
               which === s
-                ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700'
                 : 'text-muted-foreground hover:border-brand-600/50 hover:text-foreground',
             )}
           >
@@ -184,7 +184,7 @@ function Item({ s, filter }: { s: Suggestion; filter: SuggestionStatus | null })
             className={cn(
               'rounded-full border px-2.5 py-0.5 text-xs transition-colors',
               st === s.status
-                ? 'border-brand-600 font-semibold text-brand-700 dark:text-brand-300'
+                ? 'border-brand-600 font-semibold text-brand-700'
                 : 'cursor-pointer text-muted-foreground hover:border-brand-600/50 hover:bg-secondary hover:text-foreground',
             )}
           >
