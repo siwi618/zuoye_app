@@ -15,6 +15,7 @@ from app.routers import (
     media,
     moderation,
     requests,
+    suggestions,
 )
 
 
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(guide.router)
     app.include_router(cas.router)
     app.include_router(booking.router)
+    app.include_router(suggestions.router)
     app.include_router(media.router)
     app.include_router(moderation.router)
     app.include_router(moderation.internal_router)

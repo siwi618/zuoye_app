@@ -249,6 +249,53 @@ async function runBookingReminders(env: Env): Promise<void> {
 }
 
 /**
+ * 意见箱 (migration 0041): at 8:00 each site maintainer gets one email if anything came in over
+ * the last day — how many, and how many are still new. Nothing on a quiet day.
+ */
+async function runSuggestionDigest(env: Env): Promise<void> {
+  if (!env.RESEND_API_KEY) return
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/suggestions_digest`, {
+    method: 'POST',
+    headers: { ...serviceHeaders(env), 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  if (!res.ok) {
+    console.error('suggestion digest failed', res.status, await res.text())
+    return
+  }
+  const rows = (await res.json()) as { email: string; display_name: string; came: number; waiting: number }[]
+  if (rows.length === 0) return
+  const link = 'https://studycoral.com/suggestions'
+  const emails = rows.map((r) => {
+    const came = r.came === 1 ? '1 new piece of feedback' : `${r.came} new pieces of feedback`
+    const waiting = r.waiting === 1 ? '1 is' : `${r.waiting} are`
+    const text =
+      `Hi ${r.display_name},\n\nCoral Study got ${came} in the last day; ${waiting} still marked new.\n\n` +
+      `Read and answer them: ${link}\n\n` +
+      `You're getting this because you look after the site's feedback box. One email a day at most, only when something came in.`
+    return {
+      from: 'Coral Study <noreply@studycoral.com>',
+      to: [r.email],
+      subject: `Coral Study feedback: ${came}`,
+      text,
+      html:
+        `<p>Hi ${escapeHtml(r.display_name)},</p>` +
+        `<p>Coral Study got <b>${came}</b> in the last day; ${waiting} still marked new.</p>` +
+        `<p><a href="${link}">Read and answer them</a></p>` +
+        `<p style="color:#888;font-size:13px">You're getting this because you look after the site's feedback box. ` +
+        `One email a day at most, only when something came in.</p>`,
+    }
+  })
+  const sent = await fetch('https://api.resend.com/emails/batch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(emails),
+  })
+  if (!sent.ok) console.error('suggestion digest emails failed', sent.status, await sent.text())
+  else console.log('suggestion digest sent', emails.length)
+}
+
+/**
  * Move 「史上最强」 to whoever is first on the all-time leaderboard (see migration 0031), and
  * 「现代最强」 to whoever has won 「月度冠军」 the most (see migration 0032), and end a student
  * council term whose year is up (see migration 0034). Runs in the database; does nothing when the
@@ -304,7 +351,9 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if (controller.cron === WEEKLY_CRON) ctx.waitUntil(runTagCleanup(env))
     else if (controller.cron === DAILY_CRON) ctx.waitUntil(runChampionSettle(env))
-    else if (controller.cron === MORNING_CRON) ctx.waitUntil(runCasReminder(env))
+    else if (controller.cron === MORNING_CRON) {
+      ctx.waitUntil(Promise.all([runCasReminder(env), runSuggestionDigest(env)]))
+    }
     else {
       ctx.waitUntil(
         Promise.all([runModerationSweep(env), runCrownUpdate(env), runBookingReminders(env)]),

@@ -245,3 +245,15 @@ def _is_deleted(user_id: str) -> bool:
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def get_optional_user(
+    authorization: Annotated[str | None, Header()] = None,
+) -> CurrentUser | None:
+    """The caller if signed in, else None (for what people may also do signed out)."""
+    if not authorization:
+        return None
+    return get_current_user(authorization)
+
+
+OptionalUserDep = Annotated[CurrentUser | None, Depends(get_optional_user)]
