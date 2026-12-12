@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { apiFetch, apiUpload } from './client'
 import type { CouncilPerson } from './guide'
 
@@ -119,6 +119,56 @@ export function updateSuggestion(
   change: { status?: SuggestionStatus; reply?: string },
 ): Promise<{ item: Suggestion; email: ReplyEmail; detail: string | null }> {
   return apiFetch(`/suggestions/${id}`, { method: 'PATCH', body: JSON.stringify(change) })
+}
+
+// Server writes of status changes go one after another, so quick clicks land in the order made.
+let statusChain: Promise<unknown> = Promise.resolve()
+let statusInFlight = 0
+const isListOrDots = (key: readonly unknown[]) =>
+  key[0] === SUGGESTIONS_KEY[0] && (key[1] === 'list' || key[1] === 'dots')
+
+/** Moves one suggestion to another status in every cached list (and the counts, and the
+ * maintainers' red dot) at once, without asking the server. */
+function moveInCache(qc: QueryClient, item: Suggestion, to: SuggestionStatus) {
+  const from = item.status
+  if (from === to) return
+  const moved = { ...item, status: to }
+  for (const [key, data] of qc.getQueriesData<SuggestionList>({ queryKey: [...SUGGESTIONS_KEY, 'list'] })) {
+    if (!data) continue
+    const which = key[2] as SuggestionStatus | null
+    let items = data.items
+    if (which === null) items = items.map((s) => (s.id === item.id ? moved : s))
+    else if (which === from) items = items.filter((s) => s.id !== item.id)
+    else if (which === to && !items.some((s) => s.id === item.id))
+      items = [...items, moved].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const counts = { ...data.counts, [from]: Math.max(0, data.counts[from] - 1), [to]: data.counts[to] + 1 }
+    qc.setQueryData<SuggestionList>(key, { items, counts })
+  }
+  qc.setQueryData<SuggestionDots>([...SUGGESTIONS_KEY, 'dots'], (d) =>
+    d && { ...d, waiting: Math.max(0, d.waiting + (to === 'new' ? 1 : 0) - (from === 'new' ? 1 : 0)) },
+  )
+}
+
+/**
+ * Sets where a suggestion stands the moment it's clicked: the page changes at once and the server
+ * is told behind it. A status change emails nobody, so nothing waits on the answer. When the last
+ * write is back the lists are fetched again, which also puts things right if one failed (and the
+ * returned promise rejects, for the caller to say so).
+ */
+export async function setSuggestionStatus(qc: QueryClient, item: Suggestion, to: SuggestionStatus) {
+  if (item.status === to) return
+  // A fetch already on its way would land with the old status: stop it first.
+  await qc.cancelQueries({ predicate: (q) => isListOrDots(q.queryKey) })
+  moveInCache(qc, item, to)
+  statusInFlight += 1
+  const write = statusChain.then(() => updateSuggestion(item.id, { status: to }))
+  statusChain = write.catch(() => undefined)
+  try {
+    await write
+  } finally {
+    statusInFlight -= 1
+    if (statusInFlight === 0) void qc.invalidateQueries({ predicate: (q) => isListOrDots(q.queryKey) })
+  }
 }
 
 export function useMaintainers(enabled: boolean) {

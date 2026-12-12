@@ -14,6 +14,7 @@ import {
   addMaintainer,
   removeMaintainer,
   searchPeople,
+  setSuggestionStatus,
   shortTime,
   updateSuggestion,
   useMaintainers,
@@ -51,8 +52,8 @@ export function Suggestions() {
             type="button"
             onClick={() => setTab(k)}
             className={cn(
-              '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
-              tab === k ? 'border-brand-600 text-foreground' : 'border-transparent text-muted-foreground',
+              '-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+              tab === k ? 'border-brand-600 text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
             {t(`suggest.page.tabs.${k}`)}
@@ -81,7 +82,10 @@ function Box() {
             onClick={() => setWhich(s)}
             className={cn(
               'rounded-full border px-3 py-1 text-sm',
-              which === s ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-muted-foreground',
+              'cursor-pointer transition-colors',
+              which === s
+                ? 'border-brand-600 bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                : 'text-muted-foreground hover:border-brand-600/50 hover:text-foreground',
             )}
           >
             {s ? t(`suggest.status.${s}`) : t('suggest.page.all')}
@@ -98,7 +102,7 @@ function Box() {
       ) : (
         <div className="grid gap-3">
           {list.data.items.map((s) => (
-            <Item key={s.id} s={s} />
+            <Item key={s.id} s={s} filter={which} />
           ))}
         </div>
       )}
@@ -106,22 +110,36 @@ function Box() {
   )
 }
 
-function Item({ s }: { s: Suggestion }) {
+function Item({ s, filter }: { s: Suggestion; filter: SuggestionStatus | null }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [reply, setReply] = useState(s.reply ?? '')
   const [busy, setBusy] = useState(false)
   const Icon = KIND_ICON[s.kind]
 
-  const save = async (change: { status?: SuggestionStatus; reply?: string }) => {
+  // At once on the page; the server is told behind it (see setSuggestionStatus).
+  const move = (item: Suggestion, to: SuggestionStatus) =>
+    setSuggestionStatus(qc, item, to).catch((e: Error) =>
+      toast.error(t('suggest.page.statusFailed', { error: e.message })),
+    )
+
+  const setStatus = (to: SuggestionStatus) => {
+    const from = s.status
+    void move(s, to)
+    // It leaves the list being looked at: say where it went, with a way back.
+    if (filter !== null && filter === from)
+      toast(t('suggest.page.moved', { status: t(`suggest.status.${to}`) }), {
+        action: { label: t('suggest.page.undo'), onClick: () => void move({ ...s, status: to }, from) },
+      })
+  }
+
+  const save = async (change: { reply: string }) => {
     setBusy(true)
     try {
       const r = await updateSuggestion(s.id, change)
-      if (change.reply !== undefined) {
-        if (r.email === 'sent') toast.success(t('suggest.page.replySent'))
-        else if (r.email === 'none') toast.success(t(s.sender ? 'suggest.page.saved' : 'suggest.page.savedAnon'))
-        else toast.warning(t('suggest.page.replyNoEmail'))
-      }
+      if (r.email === 'sent') toast.success(t('suggest.page.replySent'))
+      else if (r.email === 'none') toast.success(t(s.sender ? 'suggest.page.saved' : 'suggest.page.savedAnon'))
+      else toast.warning(t('suggest.page.replyNoEmail'))
       await qc.invalidateQueries({ queryKey: SUGGESTIONS_KEY })
     } catch (e) {
       toast.error((e as Error).message)
@@ -160,11 +178,14 @@ function Item({ s }: { s: Suggestion }) {
           <button
             key={st}
             type="button"
-            disabled={busy || st === s.status}
-            onClick={() => void save({ status: st })}
+            disabled={st === s.status}
+            aria-pressed={st === s.status}
+            onClick={() => setStatus(st)}
             className={cn(
-              'rounded-full border px-2.5 py-0.5 text-xs',
-              st === s.status ? 'border-brand-600 font-semibold text-brand-700 dark:text-brand-300' : 'text-muted-foreground hover:bg-secondary',
+              'rounded-full border px-2.5 py-0.5 text-xs transition-colors',
+              st === s.status
+                ? 'border-brand-600 font-semibold text-brand-700 dark:text-brand-300'
+                : 'cursor-pointer text-muted-foreground hover:border-brand-600/50 hover:bg-secondary hover:text-foreground',
             )}
           >
             {t(`suggest.status.${st}`)}

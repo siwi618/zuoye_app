@@ -59,7 +59,7 @@ export function SuggestBox() {
           aria-label={t('suggest.button')}
           // Just the mark; on hover (or keyboard focus) it opens out to say 意见箱.
           className={cn(
-            'group fixed right-4 z-40 flex items-center rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition-colors hover:bg-primary/90 sm:right-5 sm:bottom-5',
+            'group fixed right-4 z-40 flex cursor-pointer items-center rounded-full bg-primary p-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition-colors hover:bg-primary/90 sm:right-5 sm:bottom-5',
             raised ? 'bottom-20' : 'bottom-4',
           )}
         >
@@ -93,8 +93,8 @@ export function SuggestBox() {
                     type="button"
                     onClick={() => setTab(k)}
                     className={cn(
-                      'relative rounded-lg py-1.5 font-medium transition-colors',
-                      tab === k ? 'bg-background shadow-sm' : 'text-muted-foreground',
+                      'relative cursor-pointer rounded-lg py-1.5 font-medium transition-colors',
+                      tab === k ? 'bg-background shadow-sm' : 'text-muted-foreground hover:bg-background/50 hover:text-foreground',
                     )}
                   >
                     {t(`suggest.tabs.${k}`)}
@@ -130,7 +130,12 @@ function Header({ onClose }: { onClose: () => void }) {
           </p>
         )}
       </div>
-      <button type="button" aria-label={t('common.close')} onClick={onClose} className="text-muted-foreground">
+      <button
+        type="button"
+        aria-label={t('common.close')}
+        onClick={onClose}
+        className="-m-1 cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      >
         <X className="size-5" />
       </button>
     </div>
@@ -194,8 +199,10 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
                 aria-checked={kind === k}
                 onClick={() => setKind(k)}
                 className={cn(
-                  'flex flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2 text-xs transition-colors',
-                  kind === k ? 'border-brand-600 bg-brand-50 font-semibold dark:bg-brand-500/15' : 'border-border',
+                  'flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[1.5px] px-1 py-2 text-xs transition-colors',
+                  kind === k
+                    ? 'border-brand-600 bg-brand-50 font-semibold dark:bg-brand-500/15'
+                    : 'border-border hover:border-brand-600/50 hover:bg-brand-50/60',
                 )}
               >
                 <Icon className="size-4" />
@@ -222,7 +229,7 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
             {t('suggest.attached')}<b className="font-medium text-foreground">{pathname}</b>
             {device && ` · ${device}`}
           </span>
-          <button type="button" className="shrink-0 underline" onClick={() => setAttach(false)}>
+          <button type="button" className="shrink-0 cursor-pointer underline transition-colors hover:text-foreground" onClick={() => setAttach(false)}>
             {t('suggest.remove')}
           </button>
         </div>
@@ -231,14 +238,14 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
         {shot ? (
           <>
             <span className="min-w-0 truncate">🖼 {shot.name}</span>
-            <button type="button" className="shrink-0 underline" onClick={() => setShot(null)}>
+            <button type="button" className="shrink-0 cursor-pointer underline transition-colors hover:text-foreground" onClick={() => setShot(null)}>
               {t('suggest.remove')}
             </button>
           </>
         ) : (
           <>
             <span>{t('suggest.screenshot')}</span>
-            <button type="button" className="flex shrink-0 items-center gap-1 font-medium text-foreground" onClick={() => fileRef.current?.click()}>
+            <button type="button" className="flex shrink-0 cursor-pointer items-center gap-1 font-medium text-foreground transition-colors hover:text-brand-700" onClick={() => fileRef.current?.click()}>
               <ImagePlus className="size-3.5" />
               {t('suggest.addScreenshot')}
             </button>
@@ -265,8 +272,10 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
               aria-checked={anonymous === a}
               onClick={() => setAnonymous(a)}
               className={cn(
-                'flex items-start gap-2 rounded-xl border-[1.5px] px-3 py-2 text-left',
-                anonymous === a ? 'border-brand-600 bg-brand-50 dark:bg-brand-500/15' : 'border-border',
+                'flex cursor-pointer items-start gap-2 rounded-xl border-[1.5px] px-3 py-2 text-left transition-colors',
+                anonymous === a
+                  ? 'border-brand-600 bg-brand-50 dark:bg-brand-500/15'
+                  : 'border-border hover:border-brand-600/50 hover:bg-brand-50/60',
               )}
             >
               <span
@@ -287,7 +296,7 @@ function Write({ signedIn, pathname, onSent }: { signedIn: boolean; pathname: st
       <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
         {anon ? t('suggest.whoSeesAnon') : t('suggest.whoSees')}
       </p>
-      <Button onClick={submit} disabled={busy || !body.trim()}>
+      <Button className="cursor-pointer" onClick={submit} disabled={busy || !body.trim()}>
         {t('suggest.send')}
       </Button>
     </div>
