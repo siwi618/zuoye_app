@@ -1,6 +1,6 @@
 """场地预约 (migration 0037): the big and small meeting rooms and the dance studio.
 
-Anyone signed in books, first come first served: any 5 minutes from 7:30 to 22:00 Beijing, within
+Anyone signed in books, first come first served: any half hours from 7:30 to 22:00 Beijing, within
 one day. A 「本月每周 X」 is several rows sharing series_id, booked together or not at all. The
 database's exclusion constraint keeps two bookings of a room from overlapping even when they are
 made at the same moment; the check here only finds who is in the way and suggests other times.
@@ -47,7 +47,10 @@ _FIELDS = (
 BEIJING = timezone(timedelta(hours=8))  # no daylight saving
 OPENS = time(7, 30)
 CLOSES = time(22, 0)
-STEP = timedelta(minutes=5)
+# Times are booked in half hours (the teachers asked, 2026-12-12); 5-minute times are still
+# accepted, so bookings made before then can still be changed.
+STEP = timedelta(minutes=30)
+_GRID = 5  # minutes
 _MAX_AHEAD = timedelta(days=180)
 _MAX_RANGE = timedelta(days=62)  # one listing
 _PAST_SHOWN = 30
@@ -72,10 +75,10 @@ def _day_bounds(d: date) -> tuple[datetime, datetime]:
 
 
 def _check_slot(slot: Slot, now: datetime) -> None:
-    """5-minute steps, 7:30–22:00 of one Beijing day, not over yet, at most 180 days ahead."""
+    """On the 5-minute grid, 7:30–22:00 of one Beijing day, not over yet, at most 180 days ahead."""
     s, e = _bj(slot.starts_at), _bj(slot.ends_at)
     opens, closes = _day_bounds(s.date())
-    on_grid = all(t.second == 0 and t.microsecond == 0 and t.minute % 5 == 0 for t in (s, e))
+    on_grid = all(t.second == 0 and t.microsecond == 0 and t.minute % _GRID == 0 for t in (s, e))
     if not on_grid or not (opens <= s < e <= closes) or e <= now or s > now + _MAX_AHEAD:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=BAD_TIME)
 
@@ -191,7 +194,7 @@ def _nearest(
     busy: list[tuple[datetime, datetime]], want: tuple[datetime, datetime], now: datetime
 ) -> tuple[Slot | None, Slot | None]:
     """The free times of the same length nearest before and after `want`, the same day, in
-    5-minute steps from 7:30 to 22:00 and not over yet."""
+    half-hour steps from 7:30 to 22:00 and not over yet."""
     start, end = want
     length = end - start
     opens, closes = _day_bounds(start.date())
@@ -206,14 +209,17 @@ def _nearest(
             _overlaps(s, s + length, b0, b1) for b0, b1 in busy
         )
 
+    # Half hours from opening time (7:30, 8:00, …), whatever time was asked for.
     before = after = None
-    s = start - STEP
+    s = opens + ((start - opens) // STEP) * STEP
+    if s == start:
+        s -= STEP
     while s >= opens:
         if free(s):
             before = Slot(starts_at=s, ends_at=s + length)
             break
         s -= STEP
-    s = start + STEP
+    s = opens + ((start - opens) // STEP + 1) * STEP
     while s + length <= closes:
         if free(s):
             after = Slot(starts_at=s, ends_at=s + length)
