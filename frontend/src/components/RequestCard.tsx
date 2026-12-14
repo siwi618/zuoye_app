@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
+import { KindTag } from '@/components/plaza/KindTag'
 import { CardThumbnail } from '@/components/CardThumbnail'
 import type { RequestRead } from '@/api/requests'
 import { displayStatus, statusIcon } from '@/lib/requestStatus'
@@ -33,18 +34,18 @@ export function RequestCard({ request }: { request: RequestRead }) {
         )}
       >
         <CardHeader className="gap-2">
-          <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-base leading-snug">
-              {t(`subjects.${request.subject}`, { defaultValue: request.subject })}
-              {request.topic ? (
-                <span className="text-muted-foreground"> · {request.topic}</span>
-              ) : null}
-            </CardTitle>
-            <Badge variant={status} className="shrink-0 gap-1 capitalize">
+          {/* What it is first (as on every 请求广场 card), then its status; the title below. */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <KindTag kind="request" />
+            <Badge variant={status} className="gap-1 capitalize">
               <Icon className="size-3" />
               {t(`status.${status}`)}
             </Badge>
           </div>
+          <CardTitle className="text-base leading-snug">
+            {t(`subjects.${request.subject}`, { defaultValue: request.subject })}
+            {request.topic ? <span className="text-muted-foreground"> · {request.topic}</span> : null}
+          </CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
             <span className="inline-flex items-center gap-1">
               <span className="size-1.5 rounded-full bg-brand-600" />

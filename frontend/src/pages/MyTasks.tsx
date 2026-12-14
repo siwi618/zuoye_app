@@ -37,7 +37,7 @@ export function MyTasks({ title, switcher }: { title?: string; switcher?: ReactN
               <Handshake className="size-5" />
             </span>
             <p className="text-sm text-muted-foreground">{t('dashboard.myTasksEmpty')}</p>
-            <Link to="/requests">
+            <Link to="/plaza?type=request">
               <Button variant="outline" size="sm">
                 {t('nav.browse')}
               </Button>

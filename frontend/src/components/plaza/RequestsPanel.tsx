@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Filter, Plus, Search } from 'lucide-react'
+import { Filter } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -11,13 +11,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { listRequests, type RequestStatus } from '@/api/requests'
+import { listRequests, type RequestRead, type RequestStatus } from '@/api/requests'
 import { RequestCard } from '@/components/RequestCard'
+import { PlazaEmpty, PlazaError, PlazaGrid, PlazaLoading } from '@/components/plaza/PlazaGrid'
 import { SUBJECT_OPTIONS, GRADE_OPTIONS } from '@/lib/constants'
 
 const ANY = '__any__'
 
-export function BrowseRequests() {
+// With every status shown: waiting first, then taken, then finished; newest first within each.
+// (The list comes newest first, and the sort keeps that order within a status.)
+const STATUS_ORDER: Record<string, number> = { open: 0, accepted: 1, completed: 2 }
+const byStatus = (rows: RequestRead[]) =>
+  [...rows].sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3))
+
+// 请求广场 › 求助: what used to be 浏览请求, with its status, subject and grade filters, now also
+// narrowed by the search box above.
+export function RequestsPanel({ q, qSubjects }: { q: string; qSubjects: string[] }) {
   const { t } = useTranslation()
   // ?status=completed etc. preselects the filter (used by the dashboard's "view all" links).
   const [params] = useSearchParams()
@@ -31,32 +40,21 @@ export function BrowseRequests() {
   const query = useQuery({
     // Keep showing the current results while a new filter loads.
     placeholderData: keepPreviousData,
-    queryKey: ['requests', { statusFilter, subject, grade }],
+    queryKey: ['requests', { statusFilter, subject, grade, q, qSubjects }],
     queryFn: () =>
       listRequests({
         status: statusFilter === ANY ? undefined : statusFilter,
         subject: subject === ANY ? undefined : subject,
         grade: grade === ANY ? undefined : grade,
+        q: q || undefined,
+        q_subject: q ? qSubjects : undefined,
         // Cancelled requests are only shown to their owner, under My Requests.
         hide_cancelled: true,
       }),
   })
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">{t('nav.browse')}</h1>
-          <p className="text-muted-foreground">{t('dashboard.browseSubtitle')}</p>
-        </div>
-        <Link to="/requests/new">
-          <Button>
-            <Plus className="size-4" />
-            {t('dashboard.newRequest')}
-          </Button>
-        </Link>
-      </header>
-
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 shadow-soft backdrop-blur">
         <span className="ml-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <Filter className="size-3.5" />
@@ -122,24 +120,17 @@ export function BrowseRequests() {
       </div>
 
       {query.isLoading ? (
-        <p className="text-muted-foreground">{t('common.loading')}</p>
+        <PlazaLoading />
       ) : query.isError ? (
-        <p className="text-destructive">
-          {query.error instanceof Error ? query.error.message : t('common.error')}
-        </p>
+        <PlazaError error={query.error} />
       ) : (query.data?.length ?? 0) === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-brand-100 text-brand-700">
-            <Search className="size-5" />
-          </span>
-          <p className="text-sm text-muted-foreground">{t('dashboard.filterEmpty')}</p>
-        </div>
+        <PlazaEmpty searching={!!q} fallback={t('dashboard.filterEmpty')} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {query.data!.map((r) => (
+        <PlazaGrid>
+          {byStatus(query.data!).map((r) => (
             <RequestCard key={r.id} request={r} />
           ))}
-        </div>
+        </PlazaGrid>
       )}
     </div>
   )

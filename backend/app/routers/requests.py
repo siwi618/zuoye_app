@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Query
 
 from app.deps import CurrentUserDep
+from app.schemas.forum import TimeRange
 from app.schemas.message import MessageCreate, MessageRead
 from app.schemas.request import (
     RequestCreate,
@@ -11,6 +12,7 @@ from app.schemas.request import (
 )
 from app.services import messages as messages_svc
 from app.services import requests as svc
+from app.services.forum import since_for
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -29,6 +31,10 @@ def list_requests(
     hide_cancelled: bool = Query(default=False),
     # Narrows completed requests to the ones the caller still has to rate (true) or has rated (false).
     awaiting_review: bool | None = Query(default=None),
+    # 请求广场: search words, the subjects whose names match them, and how far back to look.
+    q: str | None = Query(default=None, max_length=100),
+    q_subject: list[str] | None = Query(default=None),
+    time_range: TimeRange = Query(default=TimeRange.all, alias="range"),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[RequestRead]:
     return svc.list_requests(
@@ -42,6 +48,9 @@ def list_requests(
         posted=posted,
         hide_cancelled=hide_cancelled,
         awaiting_review=awaiting_review,
+        q=q,
+        q_subjects=q_subject,
+        since=since_for(time_range),
         limit=limit,
     )
 

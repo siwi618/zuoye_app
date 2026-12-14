@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Award, ChevronUp, Languages, LogOut, MessageSquareText, UserRound } from 'lucide-react'
 import {
@@ -50,11 +50,13 @@ export function AppLayout() {
   // The CAS lead sees a red dot on CAS while club applications wait for them (migration 0036).
   const casMe = useCasMe(!!user).data
   const casWaiting = casMe?.is_lead ? casMe.waiting : 0
-  const navItems: { to: string; label: string; end?: boolean; dot?: boolean }[] = [
+  // 请求广场 also stays lit on a request's or post's own page and their new-post forms.
+  const { pathname } = useLocation()
+  const inPlaza = /^\/(plaza|requests|forum)(\/|$)/.test(pathname)
+  const navItems: { to: string; label: string; end?: boolean; dot?: boolean; lit?: boolean }[] = [
     { to: '/', label: t('nav.dashboard'), end: true },
-    { to: '/requests', label: t('nav.browse') },
+    { to: '/plaza', label: t('nav.plaza'), lit: inPlaza },
     { to: '/mine', label: t('nav.mine') },
-    { to: '/forum', label: t('nav.forum') },
     { to: '/tools', label: t('nav.tools') },
     { to: '/cas', label: t('nav.cas'), dot: casWaiting > 0 },
     { to: '/leaderboard', label: t('nav.leaderboard') },
@@ -85,7 +87,7 @@ export function AppLayout() {
                   className={({ isActive }) =>
                     cn(
                       'relative rounded-full px-4 py-2 text-sm font-medium transition-colors',
-                      isActive
+                      isActive || item.lit
                         ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
                     )
@@ -107,7 +109,7 @@ export function AppLayout() {
                       <span
                         className={cn(
                           'pointer-events-none absolute inset-x-3 -bottom-[18px] h-[3px] rounded-full bg-primary transition-opacity',
-                          isActive ? 'opacity-100' : 'opacity-0',
+                          isActive || item.lit ? 'opacity-100' : 'opacity-0',
                         )}
                       />
                     </>
@@ -200,7 +202,7 @@ export function AppLayout() {
               className={({ isActive }) =>
                 cn(
                   'whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
-                  isActive
+                  isActive || item.lit
                     ? 'bg-brand-100 text-brand-700'
                     : 'text-muted-foreground hover:bg-secondary',
                 )

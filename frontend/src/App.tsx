@@ -10,13 +10,12 @@ import { ForgotPassword } from '@/pages/ForgotPassword'
 import { ResetPassword } from '@/pages/ResetPassword'
 import { Connect } from '@/pages/Connect'
 import { Dashboard } from '@/pages/Dashboard'
-import { BrowseRequests } from '@/pages/BrowseRequests'
+import { Plaza } from '@/pages/Plaza'
 import { NewRequest } from '@/pages/NewRequest'
 import { RequestDetail } from '@/pages/RequestDetail'
 import { Profile } from '@/pages/Profile'
 import { Badges } from '@/pages/Badges'
 import { Leaderboard } from '@/pages/Leaderboard'
-import { Forum } from '@/pages/Forum'
 import { Mine } from '@/pages/Mine'
 import { NewPost } from '@/pages/NewPost'
 import { PostDetail } from '@/pages/PostDetail'
@@ -74,6 +73,16 @@ function ToMine({ tasks }: { tasks?: boolean }) {
   return <Navigate to={q ? `/mine?${q}` : '/mine'} replace />
 }
 
+// 浏览请求 and 讨论区 became the tabs of 请求广场; their old addresses open the matching tab and
+// keep a preselected status (/requests?status=completed).
+function ToPlaza({ type }: { type: 'request' | 'discussion' }) {
+  const [params] = useSearchParams()
+  const next = new URLSearchParams({ type })
+  const status = params.get('status')
+  if (status) next.set('status', status)
+  return <Navigate to={`/plaza?${next}`} replace />
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -88,7 +97,8 @@ export default function App() {
           <Route path="/connect" element={<Connect />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/requests" element={<BrowseRequests />} />
+            <Route path="/plaza" element={<Plaza />} />
+            <Route path="/requests" element={<ToPlaza type="request" />} />
             <Route path="/requests/new" element={<NewRequest />} />
             <Route path="/requests/:id" element={<RequestDetail />} />
             <Route path="/mine" element={<Mine />} />
@@ -98,7 +108,7 @@ export default function App() {
             <Route path="/history" element={<Navigate to="/mine?tab=tasks&list=history" replace />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/badges" element={<Badges />} />
-            <Route path="/forum" element={<Forum />} />
+            <Route path="/forum" element={<ToPlaza type="discussion" />} />
             <Route path="/forum/new" element={<NewPost />} />
             <Route path="/forum/:id" element={<PostDetail />} />
             <Route path="/tools" element={later(<Toolbox />)} />

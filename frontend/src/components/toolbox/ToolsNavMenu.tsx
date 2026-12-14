@@ -20,6 +20,7 @@ export function ToolsNavMenu({ children }: { children: (open: boolean) => ReactN
   const guide = useGuideTool(wanted)
   const timer = useRef<number | undefined>(undefined)
   const box = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   // Esc hands focus back to the 工具瑚 link; that focus must not open the menu again.
   const quiet = useRef(false)
 
@@ -74,14 +75,20 @@ export function ToolsNavMenu({ children }: { children: (open: boolean) => ReactN
         quiet.current = true
         box.current?.querySelector<HTMLElement>('a')?.focus()
       }}
-      // Picking a tool, or 工具瑚 itself, closes the menu.
-      onClick={close}
+      // Picking a tool closes the menu; clicking 工具瑚 itself opens or closes it, as often as you
+      // like (the link still goes to the coral).
+      onClick={(e) => {
+        if (panel.current?.contains(e.target as Node)) return close()
+        window.clearTimeout(timer.current)
+        setWanted(true)
+        setOpen((o) => !o)
+      }}
     >
       {children(open)}
       {open && (
         // The top padding is an invisible bridge from the link down to the panel, so moving the
         // pointer onto the panel doesn't close it.
-        <div className="absolute top-full left-1/2 z-50 -translate-x-1/2 pt-4">
+        <div ref={panel} className="absolute top-full left-1/2 z-50 -translate-x-1/2 pt-4">
           <div
             role="group"
             aria-label={t('nav.tools')}

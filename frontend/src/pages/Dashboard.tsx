@@ -124,7 +124,7 @@ export function Dashboard() {
         data={openOthers.data}
         loading={openOthers.isLoading}
         error={openOthers.error}
-        moreTo="/requests"
+        moreTo="/plaza?type=request"
         Icon={CircleDot}
         tint="bg-brand-100 text-brand-700"
       />
@@ -135,7 +135,7 @@ export function Dashboard() {
         data={completedRecent.data}
         loading={completedRecent.isLoading}
         error={completedRecent.error}
-        moreTo="/requests?status=completed"
+        moreTo="/plaza?type=request&status=completed"
         Icon={CheckCircle2}
         tint="bg-emerald-50 text-emerald-700"
       />

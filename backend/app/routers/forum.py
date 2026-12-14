@@ -24,9 +24,10 @@ def list_posts(
     tag: ForumTag | None = Query(default=None),
     sort: PostSort = Query(default=PostSort.hot),
     time_range: TimeRange = Query(default=TimeRange.all, alias="range"),
+    q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[PostRead]:
-    return svc.list_posts(user.id, tag=tag, sort=sort, time_range=time_range, limit=limit)
+    return svc.list_posts(user.id, tag=tag, sort=sort, time_range=time_range, q=q, limit=limit)
 
 
 @router.post("/posts", response_model=PostRead, status_code=201)

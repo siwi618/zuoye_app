@@ -12,6 +12,7 @@ from app.schemas.request import (
 )
 from app.schemas.media import MediaRead
 from app.services import media as media_svc
+from app.services import search
 from app.services.moderation import ensure_allowed
 from app.supabase_client import get_supabase
 
@@ -116,6 +117,9 @@ def list_requests(
     posted: bool = False,
     hide_cancelled: bool = False,
     awaiting_review: bool | None = None,
+    q: str | None = None,
+    q_subjects: list[str] | None = None,
+    since: datetime | None = None,
     limit: int = 50,
 ) -> list[RequestRead]:
     # Completed requests are listed by when they were completed, the rest by when posted.
@@ -145,6 +149,13 @@ def list_requests(
         query = query.eq("requester_id", user_id)
     if hide_cancelled:
         query = query.neq("status", RequestStatus.cancelled.value)
+    if since:
+        query = query.gte("created_at", since.isoformat())
+    # 请求广场 search: the topic or description contains the words, or the subject is one whose
+    # name (in either language) the page matched against them.
+    matched = search.any_field(["topic", "description"], q, column="subject", values=q_subjects)
+    if matched:
+        query = query.or_(matched)
 
     rows = query.execute().data or []
     if not rows:

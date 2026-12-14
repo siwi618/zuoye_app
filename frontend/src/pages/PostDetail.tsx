@@ -30,6 +30,7 @@ import {
   type CommentSort,
 } from '@/api/forum'
 import type { MediaRead } from '@/api/media'
+import { KindTag } from '@/components/plaza/KindTag'
 import { MediaGallery } from '@/components/MediaGallery'
 import { MediaUploader } from '@/components/MediaUploader'
 import { useAuthStore } from '@/store/auth'
@@ -115,7 +116,7 @@ export function PostDetail() {
     onSuccess: () => {
       toast.success(t('forum.deleted'))
       void queryClient.invalidateQueries({ queryKey: ['forum-posts'] })
-      navigate('/forum', { replace: true })
+      navigate('/plaza?type=discussion', { replace: true })
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : t('common.error')),
   })
@@ -138,7 +139,7 @@ export function PostDetail() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Link
-        to="/forum"
+        to="/plaza?type=discussion"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
@@ -146,12 +147,11 @@ export function PostDetail() {
       </Link>
 
       <article className="rounded-2xl border border-border/60 bg-card p-6 shadow-soft">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold leading-snug tracking-tight">{p.title}</h1>
-          <Badge variant="brand" className="shrink-0">
-            {t(`forumTags.${p.tag}`, { defaultValue: p.tag })}
-          </Badge>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <KindTag kind="discussion" />
+          <Badge variant="brand">{t(`forumTags.${p.tag}`, { defaultValue: p.tag })}</Badge>
         </div>
+        <h1 className="text-2xl font-bold leading-snug tracking-tight">{p.title}</h1>
 
         <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <Avatar className="size-7">

@@ -52,6 +52,10 @@ export interface ListRequestsParams {
   hide_cancelled?: boolean
   // Narrows completed requests to ones the caller still has to rate (true) or has rated (false).
   awaiting_review?: boolean
+  // 请求广场: search words, the subjects whose names match them, and how far back to look.
+  q?: string
+  q_subject?: string[]
+  range?: 'all' | 'day' | 'week' | 'month'
   limit?: number
 }
 

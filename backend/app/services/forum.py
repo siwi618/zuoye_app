@@ -18,6 +18,7 @@ from app.schemas.forum import (
 from app.schemas.request import ProfileSummary
 from app.schemas.media import MediaRead
 from app.services import media as media_svc
+from app.services import search
 from app.services.moderation import ensure_allowed
 from app.supabase_client import get_supabase
 
@@ -26,6 +27,12 @@ _RANGE_DELTAS = {
     TimeRange.week: timedelta(days=7),
     TimeRange.month: timedelta(days=30),
 }
+
+
+def since_for(time_range: TimeRange) -> datetime | None:
+    """The start of a time range, or None for all time."""
+    delta = _RANGE_DELTAS.get(time_range)
+    return datetime.now(timezone.utc) - delta if delta else None
 
 # Postgres unique_violation — a concurrent like already inserted the row.
 _UNIQUE_VIOLATION = "23505"
@@ -194,9 +201,11 @@ def list_posts(
     tag: ForumTag | None = None,
     sort: PostSort = PostSort.hot,
     time_range: TimeRange = TimeRange.all,
+    q: str | None = None,
     limit: int = 50,
 ) -> list[PostRead]:
     deleted = _deleted_user_ids()
+    matched = search.any_field(["title", "body"], q)
 
     def base():
         query = get_supabase().table("forum_posts").select("*").eq("moderation_flagged", False)
@@ -207,6 +216,8 @@ def list_posts(
             query = query.gte("created_at", since.isoformat())
         if deleted:
             query = query.not_.in_("author_id", deleted)
+        if matched:
+            query = query.or_(matched)
         return query
 
     if sort == PostSort.mine:

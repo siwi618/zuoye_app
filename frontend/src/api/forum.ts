@@ -61,6 +61,7 @@ export interface ListPostsParams {
   tag?: string
   sort?: PostSort
   range?: TimeRange
+  q?: string  // 请求广场 search: title or body contains it
   limit?: number
 }
 

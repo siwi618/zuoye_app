@@ -44,6 +44,7 @@ import { useAuthStore } from '@/store/auth'
 import { FeedbackSection } from '@/components/FeedbackSection'
 import { MediaGallery } from '@/components/MediaGallery'
 import { displayStatus, statusIcon } from '@/lib/requestStatus'
+import { KindTag } from '@/components/plaza/KindTag'
 import { RequestChat } from '@/components/RequestChat'
 import { BadgeTag } from '@/components/BadgeTag'
 
@@ -217,6 +218,7 @@ export function RequestDetail() {
         <CardHeader className="gap-4 border-b border-border/60 pb-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-2">
+              <KindTag kind="request" />
               <h1 className="text-2xl font-bold tracking-tight">
                 {t(`subjects.${req.subject}`, { defaultValue: req.subject })}
                 {req.topic ? <span className="text-muted-foreground"> · {req.topic}</span> : null}
