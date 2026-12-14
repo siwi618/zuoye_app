@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Booking, Room } from '@/api/booking'
-import { CLOSES, OPENS, bj, hhmm, roomState, span, type RoomState } from '@/lib/booking'
+import { CLOSES, OPENS, bj, bookingTitle, hhmm, roomState, span, type RoomState } from '@/lib/booking'
 import { DepartmentPill } from '@/components/booking/Department'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth'
@@ -77,12 +77,13 @@ export function RoomCard({
           <>
             <p className="flex min-w-0 items-center gap-1.5">
               <span className="truncate">
-                <b>{shown.booker_name}</b> · {shown.title}
+                <b>{shown.booker_name}</b> · {bookingTitle(shown, t)}
               </span>
               <DepartmentPill department={shown.department} />
             </p>
             <p className="truncate text-muted-foreground">
-              {hhmm(span(shown).start)}–{hhmm(span(shown).end)} · {shown.contact}
+              {hhmm(span(shown).start)}–{hhmm(span(shown).end)}
+              {shown.contact && ` · ${shown.contact}`}
             </p>
           </>
         ) : state.kind === 'closed' ? (
@@ -92,7 +93,7 @@ export function RoomCard({
               {state.next
                 ? t('booking.firstNext', {
                     time: hhmm(span(state.next).start),
-                    title: state.next.title,
+                    title: bookingTitle(state.next, t),
                   })
                 : t('booking.noneNext')}
             </p>
@@ -104,7 +105,7 @@ export function RoomCard({
               {state.kind === 'free' && state.next
                 ? t('booking.nextToday', {
                     time: hhmm(span(state.next).start),
-                    title: state.next.title,
+                    title: bookingTitle(state.next, t),
                   })
                 : t('booking.noneToday')}
             </p>

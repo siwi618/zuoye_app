@@ -30,6 +30,9 @@ export interface Booking extends Slot {
   series_index: number | null // 1-based week within its 「本月每周 X」
   series_total: number | null
   mine: boolean // the caller booked it
+  // Someone else's, and the caller isn't in it nor the council's president or vice: its title,
+  // contact and members come empty (only who booked it and when show).
+  hidden: boolean
 }
 
 export interface SlotCheck {

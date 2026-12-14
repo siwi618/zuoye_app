@@ -35,6 +35,7 @@ import {
   STEP,
   addDays,
   bj,
+  bookingTitle,
   hhmm,
   isoAt,
   lengthLabel,
@@ -697,10 +698,11 @@ function CheckPanel({
             return (
               <div key={b.id} className="rounded-lg bg-background px-3 py-2 text-sm text-foreground">
                 {multi && <b>{times[i].date.slice(5)} {t(`booking.weekdays.${weekday(times[i].date)}`)} · </b>}
-                <b>{b.booker_name}</b> · {b.title} <DepartmentPill department={b.department} />
+                <b>{b.booker_name}</b> · {bookingTitle(b, t)} <DepartmentPill department={b.department} />
                 <br />
                 <span className="text-muted-foreground">
-                  {s.date.slice(5)} {hhmm(s.start)}–{hhmm(s.end)} · {b.contact}
+                  {s.date.slice(5)} {hhmm(s.start)}–{hhmm(s.end)}
+                  {b.contact && ` · ${b.contact}`}
                 </span>
               </div>
             )
@@ -795,7 +797,7 @@ function Popover({
           <X className="size-4" />
         </button>
         <p className="pr-6 font-semibold">
-          {b.title} <DepartmentPill department={b.department} />
+          {bookingTitle(b, t)} <DepartmentPill department={b.department} />
         </p>
         <p className="text-muted-foreground">
           {s.date.slice(5)} {t(`booking.weekdays.${weekday(s.date)}`)} {hhmm(s.start)}–{hhmm(s.end)}
@@ -804,8 +806,10 @@ function Popover({
             : ''}
         </p>
         <p className="mt-2">
-          <b>{b.booker_name}</b> · {b.contact}
+          <b>{b.booker_name}</b>
+          {b.contact && ` · ${b.contact}`}
         </p>
+        {b.hidden && <p className="mt-1 text-xs text-muted-foreground">{t('booking.hiddenNote')}</p>}
         {members.length > 0 && (
           <p className="text-muted-foreground">{t('booking.membersList', { list: members.join('、') })}</p>
         )}

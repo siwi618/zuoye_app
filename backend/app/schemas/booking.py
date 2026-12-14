@@ -94,6 +94,9 @@ class BookingRead(BaseModel):
     series_index: int | None = None  # 1-based week within its 「本月每周 X」
     series_total: int | None = None
     mine: bool = False  # the caller booked it (and so may change it)
+    # Someone else's, seen by someone not in it (nor the council's president or vice): the title,
+    # contact and members come empty (services/booking.py).
+    hidden: bool = False
 
 
 class SlotCheck(BaseModel):

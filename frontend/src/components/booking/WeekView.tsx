@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Booking } from '@/api/booking'
-import { CLOSES, OPENS, STEP, bj, hhmm, span, weekday } from '@/lib/booking'
+import { CLOSES, OPENS, STEP, bj, bookingTitle, hhmm, span, weekday } from '@/lib/booking'
 import { DEPARTMENT_NAMES, DEPARTMENT_STYLE } from '@/lib/departments'
 import { cn } from '@/lib/utils'
 
@@ -124,7 +124,7 @@ export function WeekView({
                       )}
                       {hhmm(s.start)}–{hhmm(s.end)}
                       <br />
-                      {b.title}
+                      {bookingTitle(b, t)}
                       {b.department && ` · ${DEPARTMENT_NAMES[b.department]}`}
                     </button>
                   )

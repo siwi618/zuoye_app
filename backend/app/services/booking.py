@@ -54,6 +54,10 @@ _GRID = 5  # minutes
 _MAX_AHEAD = timedelta(days=180)
 _MAX_RANGE = timedelta(days=62)  # one listing
 _PAST_SHOWN = 30
+# Who sees what others' bookings are for (Ken, 2026-12-14): everyone else sees only the time, room,
+# department and who booked it, so they know whom to ask; the title, contact and members go only
+# to the booker, its members and the council's president and vice.
+_SEES_ALL = ("president", "vice")
 
 TAKEN = "booking_taken"  # someone else has (part of) that time
 BAD_TIME = "booking_bad_time"  # not 5-minute steps within 7:30–22:00 of one day, or over
@@ -127,20 +131,26 @@ def _reads(rows: list[dict], user_id: str) -> list[BookingRead]:
             or []
         ):
             weeks.setdefault(r["series_id"], []).append(r["id"])
+    insider = {r["id"] for r in rows if _inside(r, user_id)}
+    sees_all = len(insider) == len(rows) or council_role(user_id) in _SEES_ALL
     out = []
     for r in rows:
         week = weeks.get(r.get("series_id") or "", [])
+        hidden = not sees_all and r["id"] not in insider
         out.append(
             BookingRead(
                 id=r["id"],
                 room=r["room"],
                 starts_at=r["starts_at"],
                 ends_at=r["ends_at"],
-                title=r["title"],
+                title="" if hidden else r["title"],
                 booker_name=r["booker_name"],
-                contact=r["contact"],
-                members=[found[m] for m in r.get("member_ids") or [] if m in found],
-                member_names=r.get("member_names") or [],
+                contact="" if hidden else r["contact"],
+                members=[]
+                if hidden
+                else [found[m] for m in r.get("member_ids") or [] if m in found],
+                member_names=[] if hidden else r.get("member_names") or [],
+                hidden=hidden,
                 department=r.get("department"),
                 series_id=r.get("series_id"),
                 series_index=week.index(r["id"]) + 1 if r["id"] in week else None,
@@ -149,6 +159,11 @@ def _reads(rows: list[dict], user_id: str) -> list[BookingRead]:
             )
         )
     return out
+
+
+def _inside(row: dict, user_id: str) -> bool:
+    """The caller booked it or is one of its members."""
+    return row["created_by"] == user_id or user_id in (row.get("member_ids") or [])
 
 
 def list_between(user_id: str, start: datetime, end: datetime) -> list[BookingRead]:

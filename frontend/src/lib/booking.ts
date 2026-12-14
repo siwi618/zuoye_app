@@ -11,6 +11,11 @@ export const STEP = 30
 // A room turns yellow when someone has it within this many minutes.
 export const SOON = 60
 
+// What a booking is called: someone else's (hidden) shows just 「已预约」.
+export function bookingTitle(b: Booking, t: TFunction): string {
+  return b.hidden ? t('booking.hiddenTitle') : b.title
+}
+
 const BJ = 8 * 3600_000
 const DAY = 86_400_000
 
