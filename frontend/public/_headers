@@ -1,3 +1,11 @@
+# Every page: other sites may not show ours inside a frame (a trick to make people click what
+# they can't see; our own iframes, like 词根礁, still work), and pages may not ask for the camera,
+# microphone, location or payments, which no page here uses. Cloudflare already adds HSTS,
+# nosniff and Referrer-Policy itself.
+/*
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
 # Built files carry a hash of their contents in the name, so a changed file gets a new name:
 # browsers may keep these for a year without asking again.
 /assets/*

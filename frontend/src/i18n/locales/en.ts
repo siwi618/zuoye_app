@@ -742,6 +742,17 @@ export const en = {
       discussion: 'Search discussions…',
       poll: 'Search polls…',
     },
+    menu: {
+      browse: 'Browse',
+      publish: 'Post',
+      blurb: {
+        all: 'Requests, discussions and polls together',
+        request: 'One-to-one help — ask, or take one',
+        discussion: 'Talk about school, share what you have',
+        poll: 'Everyone votes, then see the charts',
+      },
+      new: { request: 'Ask for help', discussion: 'Start a discussion', poll: 'Start a poll' },
+    },
     clearSearch: 'Clear search',
     noMatch: 'Nothing matches. Try other words.',
     empty: 'Nothing here yet. Ask for help or start a topic.',
@@ -1518,6 +1529,7 @@ export const en = {
     close: 'Close',
     save: 'Save',
     contentRejected: 'This content breaks the community guidelines. Please edit it and try again.',
+    rateLimited: 'That was a lot in a short time. Take a breather and try again in a minute.',
   },
 }
 

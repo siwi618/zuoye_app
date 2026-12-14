@@ -4,12 +4,13 @@ import time
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from jose import jwt
 from jose.exceptions import JWTError
 from pydantic import BaseModel
 
 from app.config import get_settings
+from app.ratelimit import check_account
 from app.supabase_client import get_supabase
 
 
@@ -77,9 +78,17 @@ def _cache_put(key: str, token: str, user: CurrentUser) -> None:
 
 
 def get_current_user(
+    request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ) -> CurrentUser:
-    """Resolve the caller from their Supabase JWT, using the short auth cache."""
+    """Resolve the caller from their Supabase JWT, using the short auth cache, and count their
+    changes against their account (app/ratelimit.py)."""
+    user = _resolve_user(authorization)
+    check_account(request, user.id)
+    return user
+
+
+def _resolve_user(authorization: str | None) -> CurrentUser:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -248,12 +257,13 @@ CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
 
 
 def get_optional_user(
+    request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ) -> CurrentUser | None:
     """The caller if signed in, else None (for what people may also do signed out)."""
     if not authorization:
         return None
-    return get_current_user(authorization)
+    return get_current_user(request, authorization)
 
 
 OptionalUserDep = Annotated[CurrentUser | None, Depends(get_optional_user)]

@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.ratelimit import NetworkLimitMiddleware
 from app.routers import (
     booking,
     cas,
@@ -27,6 +28,9 @@ def create_app() -> FastAPI:
         description="Backend for the Coral Study peer homework-help platform",
     )
 
+    # Added first so it runs inside CORS: a 429 still carries the CORS headers the browser needs
+    # to read it.
+    app.add_middleware(NetworkLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

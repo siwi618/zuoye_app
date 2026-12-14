@@ -739,6 +739,17 @@ export const zh: Translations = {
       discussion: '搜索讨论…',
       poll: '搜索投票…',
     },
+    menu: {
+      browse: '逛逛',
+      publish: '发布',
+      blurb: {
+        all: '求助、讨论、投票都在这里',
+        request: '一对一找人帮忙，或者去接单',
+        discussion: '聊学习、聊校园、分享资料',
+        poll: '大家来投票，投完看统计图',
+      },
+      new: { request: '发求助', discussion: '开个讨论', poll: '发起投票' },
+    },
     clearSearch: '清空搜索',
     noMatch: '没找到相关内容，换个词试试。',
     empty: '这里还空着 — 发个求助或者开个话题吧。',
@@ -1510,5 +1521,6 @@ export const zh: Translations = {
     close: '关闭',
     save: '保存',
     contentRejected: '内容不符合社区规范，请修改后再发布。',
+    rateLimited: '操作太频繁啦，歇一分钟再试吧。',
   },
 }

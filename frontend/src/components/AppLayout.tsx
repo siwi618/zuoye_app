@@ -21,6 +21,7 @@ import { useCasMe } from '@/api/cas'
 import { useSuggestionDots } from '@/api/suggestions'
 import { RedDot } from '@/components/RedDot'
 import { ToolsNavMenu } from '@/components/toolbox/ToolsNavMenu'
+import { PlazaNavMenu } from '@/components/plaza/PlazaNavMenu'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 
@@ -78,7 +79,7 @@ export function AppLayout() {
 
           <nav className="hidden items-center gap-1 lg:flex">
             {navItems.map((item) => {
-              // 工具瑚 carries a small arrow: it points up, and turns down while its menu is open.
+              // 请求广场 and 工具瑚 carry a small arrow: it points up, and turns down while their menu is open.
               const link = (menuOpen?: boolean) => (
                 <NavLink
                   key={item.to}
@@ -118,6 +119,8 @@ export function AppLayout() {
               )
               return item.to === '/tools' ? (
                 <ToolsNavMenu key={item.to}>{(open) => link(open)}</ToolsNavMenu>
+              ) : item.to === '/plaza' ? (
+                <PlazaNavMenu key={item.to}>{(open) => link(open)}</PlazaNavMenu>
               ) : (
                 link()
               )
