@@ -827,6 +827,7 @@ export const en = {
       literature: 'Literary Analysis',
       guide: 'Event Guide',
       booking: 'Room booking',
+      rootreef: 'Root Reef',
     },
     blurbs: {
       ammeter: 'Plug in a USB current sensor and watch the current live.',
@@ -834,8 +835,10 @@ export const en = {
       literature: 'Compare literary works and share your insights and analysis with classmates.',
       guide: 'Mark which rooms an event uses on a 3D model of the building, and the way there.',
       booking: 'See who has the meeting rooms and dance studio, find a free time and book it.',
+      rootreef: 'A word-root puzzle game (in Chinese) set in The Little Mermaid: build English words from roots and affixes.',
     },
     planned: 'Growing',
+    rootreef: { chineseOnly: 'Root Reef is in Chinese for now: the story and hints are Chinese, the words you build are English.' },
     openTool: 'Open {{name}}',
     octopus: {
       special: '(Event special!)',

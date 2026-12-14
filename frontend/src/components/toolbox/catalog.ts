@@ -23,6 +23,7 @@ export const TOOL_CATEGORIES: Subject[] = [
     key: 'humanities',
     tools: [
       { key: 'literature', status: 'live', icon: '/tools/literature.svg', to: '/tools/literature' },
+      { key: 'rootreef', status: 'live', icon: '/tools/rootreef.svg', to: '/tools/rootreef' },
     ],
   },
   {

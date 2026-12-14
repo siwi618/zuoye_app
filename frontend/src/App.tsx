@@ -52,6 +52,9 @@ const Guide = lazy(() => import('@/pages/tools/Guide').then((m) => ({ default: m
 const GuideEvent = lazy(() =>
   import('@/pages/tools/GuideEvent').then((m) => ({ default: m.GuideEvent })),
 )
+const RootReef = lazy(() =>
+  import('@/pages/tools/RootReef').then((m) => ({ default: m.RootReef })),
+)
 const LiteratureWork = lazy(() =>
   import('@/pages/tools/LiteratureWork').then((m) => ({ default: m.LiteratureWork })),
 )
@@ -122,6 +125,7 @@ export default function App() {
             <Route path="/tools/literature" element={later(<Literature />)} />
             <Route path="/tools/literature/works/:key" element={later(<LiteratureWork />)} />
             <Route path="/tools/literature/devices/:name" element={later(<LiteratureDevice />)} />
+            <Route path="/tools/rootreef" element={later(<RootReef />)} />
             <Route path="/tools/guide" element={later(<Guide />)} />
             <Route path="/tools/guide/:id" element={later(<GuideEvent />)} />
             <Route path="/tools/booking" element={later(<BookingHome />)} />
