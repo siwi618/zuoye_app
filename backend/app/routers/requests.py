@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query
 
 from app.deps import CurrentUserDep
-from app.schemas.forum import TimeRange
+from app.schemas.forum import CommentSort, LikeResult, TimeRange
 from app.schemas.message import MessageCreate, MessageRead
 from app.schemas.request import (
     RequestCreate,
@@ -10,7 +10,9 @@ from app.schemas.request import (
     RequestUpdate,
     ScheduleRequest,
 )
+from app.schemas.request_comment import RequestCommentCreate, RequestCommentRead
 from app.services import messages as messages_svc
+from app.services import request_comments as comments_svc
 from app.services import requests as svc
 from app.services.forum import since_for
 
@@ -107,3 +109,30 @@ def list_messages(user: CurrentUserDep, request_id: str) -> list[MessageRead]:
 @router.post("/{request_id}/messages", response_model=MessageRead, status_code=201)
 def send_message(user: CurrentUserDep, request_id: str, payload: MessageCreate) -> MessageRead:
     return messages_svc.send_message(user.id, request_id, payload)
+
+
+# Public comment section (求助评论区); the private chat above is for requester and helper only.
+@router.get("/{request_id}/comments", response_model=list[RequestCommentRead])
+def list_comments(
+    user: CurrentUserDep,
+    request_id: str,
+    sort: CommentSort = Query(default=CommentSort.top),
+) -> list[RequestCommentRead]:
+    return comments_svc.list_comments(user.id, request_id, sort=sort)
+
+
+@router.post("/{request_id}/comments", response_model=RequestCommentRead, status_code=201)
+def create_comment(
+    user: CurrentUserDep, request_id: str, payload: RequestCommentCreate
+) -> RequestCommentRead:
+    return comments_svc.create_comment(user.id, request_id, payload)
+
+
+@router.delete("/comments/{comment_id}", status_code=204)
+def delete_comment(user: CurrentUserDep, comment_id: str) -> None:
+    comments_svc.delete_comment(user.id, comment_id)
+
+
+@router.post("/comments/{comment_id}/like", response_model=LikeResult)
+def toggle_comment_like(user: CurrentUserDep, comment_id: str) -> LikeResult:
+    return comments_svc.toggle_comment_like(user.id, comment_id)

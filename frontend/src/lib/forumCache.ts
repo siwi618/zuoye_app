@@ -1,7 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { CommentRead, PostRead } from '@/api/forum'
+import {
+  createComment,
+  deleteComment,
+  listComments,
+  toggleCommentLike,
+  type PostRead,
+} from '@/api/forum'
+import type { CommentSource } from '@/components/comments/CommentSection'
 
-// Helpers for optimistic updates: patch a post or comment in every cached
+// Helpers for optimistic updates: patch a post in every cached
 // query that holds it, so the detail page and the lists stay in sync without
 // waiting for a refetch.
 
@@ -24,25 +31,6 @@ export function findPostInLists(qc: QueryClient, postId: string): PostRead | und
   return undefined
 }
 
-export function patchComments(
-  qc: QueryClient,
-  postId: string,
-  patch: (comments: CommentRead[]) => CommentRead[],
-): void {
-  qc.setQueriesData<CommentRead[]>({ queryKey: ['forum-comments', postId] }, (list) =>
-    list ? patch(list) : list,
-  )
-}
-
-export function patchComment(
-  qc: QueryClient,
-  postId: string,
-  commentId: string,
-  patch: (comment: CommentRead) => CommentRead,
-): void {
-  patchComments(qc, postId, (list) => list.map((c) => (c.id === commentId ? patch(c) : c)))
-}
-
 // Snapshot everything the forum mutations touch, for rollback on error.
 export function snapshotForum(qc: QueryClient, postId: string) {
   const saved = [
@@ -52,5 +40,19 @@ export function snapshotForum(qc: QueryClient, postId: string) {
   ]
   return () => {
     for (const [key, data] of saved) qc.setQueryData(key, data)
+  }
+}
+
+// The comment section under a post.
+export function forumComments(postId: string): CommentSource {
+  return {
+    key: ['forum-comments', postId],
+    list: (sort) => listComments(postId, sort),
+    create: (body, mediaIds, replyToId) => createComment(postId, body, mediaIds, replyToId),
+    remove: deleteComment,
+    like: toggleCommentLike,
+    snapshot: (qc) => snapshotForum(qc, postId),
+    bumpCount: (qc, delta) =>
+      patchPost(qc, postId, (p) => ({ ...p, comment_count: p.comment_count + delta })),
   }
 }

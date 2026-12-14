@@ -54,6 +54,7 @@ def _hydrate_request(
         accepted_at=row.get("accepted_at"),
         completed_at=row.get("completed_at"),
         awaiting_my_review=awaiting_my_review,
+        comment_count=row.get("comment_count") or 0,
     )
 
 

@@ -569,6 +569,8 @@ export const en = {
     noCompleted: 'No completed requests yet.',
   },
   request: {
+    commentsHint: 'Public: everyone can see these.',
+    commentsClosed: 'This request was cancelled; it takes no new comments.',
     delete: 'Delete request',
     deleteConfirm: "Delete this request? It will disappear for both of you. The helper's rating from it still counts.",
     deleted: 'Request deleted',

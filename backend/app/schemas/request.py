@@ -77,3 +77,5 @@ class RequestRead(BaseModel):
     completed_at: datetime | None
     # Completed, the caller took part, and they haven't left their rating yet ("待评价").
     awaiting_my_review: bool = False
+    # Public comments and replies (求助评论区).
+    comment_count: int = 0

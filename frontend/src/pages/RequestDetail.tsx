@@ -46,6 +46,8 @@ import { MediaGallery } from '@/components/MediaGallery'
 import { displayStatus, statusIcon } from '@/lib/requestStatus'
 import { KindTag } from '@/components/plaza/KindTag'
 import { RequestChat } from '@/components/RequestChat'
+import { CommentSection } from '@/components/comments/CommentSection'
+import { requestComments } from '@/lib/requestComments'
 import { BadgeTag } from '@/components/BadgeTag'
 
 function toLocalInputValue(iso: string | null): string {
@@ -347,6 +349,13 @@ export function RequestDetail() {
       {isParticipant && (req.status === 'accepted' || req.status === 'completed') && (
         <RequestChat requestId={req.id} canSend={req.status === 'accepted'} />
       )}
+
+      {/* Public: everyone signed in can read and write here; the chat above is just the two of them. */}
+      <CommentSection
+        source={requestComments(req.id)}
+        hint={t('request.commentsHint')}
+        closedNote={req.status === 'cancelled' ? t('request.commentsClosed') : undefined}
+      />
 
       <ScheduleDialog
         open={scheduleOpen}

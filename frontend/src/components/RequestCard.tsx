@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarDays, CircleDot, MapPin, Video } from 'lucide-react'
+import { CalendarDays, CircleDot, MapPin, MessageCircle, Video } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -90,6 +90,10 @@ export function RequestCard({ request }: { request: RequestRead }) {
                     <BadgeTag badge={request.helper.worn_badge} className="ml-1" />
                   </>
                 ) : null}
+              </span>
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1">
+                <MessageCircle className="size-3.5" />
+                {request.comment_count ?? 0}
               </span>
             </div>
           </div>

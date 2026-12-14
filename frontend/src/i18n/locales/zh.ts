@@ -566,6 +566,8 @@ export const zh: Translations = {
     noCompleted: '还没有已完成的请求。',
   },
   request: {
+    commentsHint: '公开评论，所有人都看得到。',
+    commentsClosed: '这个求助已取消，不能再评论了。',
     delete: '删除请求',
     deleteConfirm: '确定删除这个请求吗？删除后你和接单者都看不到它，但接单者从这单获得的评分仍会保留。',
     deleted: '请求已删除',

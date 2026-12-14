@@ -1,5 +1,6 @@
 import { apiFetch } from './client'
 import type { MediaRead } from './media'
+import type { CommentSort, LikeResult } from './forum'
 
 export type RequestStatus = 'open' | 'accepted' | 'completed' | 'cancelled'
 export type RequestMode = 'online' | 'offline' | 'either'
@@ -30,6 +31,8 @@ export interface RequestRead {
   completed_at: string | null
   // Completed, the viewer took part, and they haven't rated it yet ("待评价").
   awaiting_my_review: boolean
+  // Public comments and replies (求助评论区).
+  comment_count: number
 }
 
 export interface RequestCreate {
@@ -115,4 +118,47 @@ export function scheduleRequest(id: string, payload: ScheduleRequestPayload): Pr
 
 export function completeRequest(id: string): Promise<RequestRead> {
   return apiFetch<RequestRead>(`/requests/${id}/complete`, { method: 'POST' })
+}
+
+// ---------------------------------------------------------------- 求助评论区 (public comments)
+
+export interface RequestCommentRead {
+  id: string
+  request_id: string
+  author: ProfileSummary
+  body: string
+  media: MediaRead[]
+  like_count: number
+  liked_by_me: boolean
+  created_at: string
+  // Replies only: the thread's top-level comment, and whose comment was answered.
+  parent_id: string | null
+  reply_to: ProfileSummary | null
+}
+
+export function listRequestComments(
+  requestId: string,
+  sort: CommentSort = 'top',
+): Promise<RequestCommentRead[]> {
+  return apiFetch<RequestCommentRead[]>(`/requests/${requestId}/comments?sort=${sort}`)
+}
+
+export function createRequestComment(
+  requestId: string,
+  body: string,
+  mediaIds: string[] = [],
+  replyToId?: string,
+): Promise<RequestCommentRead> {
+  return apiFetch<RequestCommentRead>(`/requests/${requestId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ body, media_ids: mediaIds, reply_to_id: replyToId ?? null }),
+  })
+}
+
+export function deleteRequestComment(id: string): Promise<void> {
+  return apiFetch<void>(`/requests/comments/${id}`, { method: 'DELETE' })
+}
+
+export function toggleRequestCommentLike(id: string): Promise<LikeResult> {
+  return apiFetch<LikeResult>(`/requests/comments/${id}/like`, { method: 'POST' })
 }
