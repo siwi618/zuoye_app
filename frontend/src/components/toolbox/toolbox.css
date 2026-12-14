@@ -13,6 +13,10 @@
   /* Coral and fish */
   --tbx-coral: oklch(0.68 0.13 175);
   --tbx-coral-deep: oklch(0.5 0.1 180);
+  /* --tbx-coral-deep as hex, for the fade where a branch meets the trunk: a fade to transparent
+     between oklch colours is worked out in oklab, which some Android GPUs (Mali, e.g. Huawei)
+     paint red near alpha 0 (feedback #3, 2026-12-14). Hex keeps it in plain sRGB. */
+  --tbx-coral-deep-srgb: #007565;
   --tbx-coral-soft: oklch(0.82 0.08 172);
   --tbx-polyp: oklch(0.98 0.02 170);
   --tbx-fish: oklch(0.6 0.1 186);
@@ -420,12 +424,12 @@ body {
 }
 
 .tbx-blend__from {
-  stop-color: var(--tbx-coral-deep);
+  stop-color: var(--tbx-coral-deep-srgb);
   stop-opacity: 1;
 }
 
 .tbx-blend__to {
-  stop-color: var(--tbx-coral-deep);
+  stop-color: var(--tbx-coral-deep-srgb);
   stop-opacity: 0;
 }
 

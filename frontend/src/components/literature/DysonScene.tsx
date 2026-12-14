@@ -952,9 +952,11 @@ export function DysonScene({
       data-still={still ? 'slow' : undefined}
     >
       <defs>
+        {/* rgb, not the oklch --primary: a fade to transparent between oklch colours is worked out
+            in oklab, which some Android GPUs (Mali, e.g. Huawei) paint red near alpha 0. */}
         <radialGradient id="lit-glow">
-          <stop offset="0%" style={{ stopColor: 'var(--primary)' }} stopOpacity={0.22} />
-          <stop offset="100%" style={{ stopColor: 'var(--primary)' }} stopOpacity={0} />
+          <stop offset="0%" style={{ stopColor: 'rgb(var(--primary-rgb))' }} stopOpacity={0.22} />
+          <stop offset="100%" style={{ stopColor: 'rgb(var(--primary-rgb))' }} stopOpacity={0} />
         </radialGradient>
         {/* Works: green spheres, lit from the upper left. */}
         <radialGradient id="lit-work" cx="35%" cy="30%" r="75%">
