@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Award, Languages, LogOut, MessageSquareText, UserRound } from 'lucide-react'
+import { Award, ChevronUp, Languages, LogOut, MessageSquareText, UserRound } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +20,7 @@ import { useCouncil } from '@/api/guide'
 import { useCasMe } from '@/api/cas'
 import { useSuggestionDots } from '@/api/suggestions'
 import { RedDot } from '@/components/RedDot'
+import { ToolsNavMenu } from '@/components/toolbox/ToolsNavMenu'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 
@@ -74,34 +75,51 @@ export function AppLayout() {
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'relative rounded-full px-4 py-2 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span>{item.label}</span>
-                    {item.dot && <RedDot className="absolute top-1.5 right-1.5 size-2" />}
-                    <span
-                      className={cn(
-                        'pointer-events-none absolute inset-x-3 -bottom-[18px] h-[3px] rounded-full bg-primary transition-opacity',
-                        isActive ? 'opacity-100' : 'opacity-0',
+            {navItems.map((item) => {
+              // 工具瑚 carries a small arrow: it points up, and turns down while its menu is open.
+              const link = (menuOpen?: boolean) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'relative rounded-full px-4 py-2 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span>{item.label}</span>
+                      {menuOpen !== undefined && (
+                        <ChevronUp
+                          aria-hidden
+                          className={cn(
+                            'ml-0.5 inline-block size-3.5 align-[-2px] transition-transform duration-200 motion-reduce:transition-none',
+                            menuOpen && 'rotate-180',
+                          )}
+                        />
                       )}
-                    />
-                  </>
-                )}
-              </NavLink>
-            ))}
+                      {item.dot && <RedDot className="absolute top-1.5 right-1.5 size-2" />}
+                      <span
+                        className={cn(
+                          'pointer-events-none absolute inset-x-3 -bottom-[18px] h-[3px] rounded-full bg-primary transition-opacity',
+                          isActive ? 'opacity-100' : 'opacity-0',
+                        )}
+                      />
+                    </>
+                  )}
+                </NavLink>
+              )
+              return item.to === '/tools' ? (
+                <ToolsNavMenu key={item.to}>{(open) => link(open)}</ToolsNavMenu>
+              ) : (
+                link()
+              )
+            })}
           </nav>
 
           <div className="flex items-center gap-1.5">
