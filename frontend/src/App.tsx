@@ -11,6 +11,7 @@ import { ResetPassword } from '@/pages/ResetPassword'
 import { Connect } from '@/pages/Connect'
 import { Dashboard } from '@/pages/Dashboard'
 import { Plaza } from '@/pages/Plaza'
+import { NewPoll } from '@/pages/NewPoll'
 import { NewRequest } from '@/pages/NewRequest'
 import { RequestDetail } from '@/pages/RequestDetail'
 import { Profile } from '@/pages/Profile'
@@ -110,6 +111,7 @@ export default function App() {
             <Route path="/badges" element={<Badges />} />
             <Route path="/forum" element={<ToPlaza type="discussion" />} />
             <Route path="/forum/new" element={<NewPost />} />
+            <Route path="/polls/new" element={<NewPoll />} />
             <Route path="/forum/:id" element={<PostDetail />} />
             <Route path="/tools" element={later(<Toolbox />)} />
             <Route element={<ToolShell />}>

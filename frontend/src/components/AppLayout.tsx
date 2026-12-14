@@ -52,7 +52,7 @@ export function AppLayout() {
   const casWaiting = casMe?.is_lead ? casMe.waiting : 0
   // 请求广场 also stays lit on a request's or post's own page and their new-post forms.
   const { pathname } = useLocation()
-  const inPlaza = /^\/(plaza|requests|forum)(\/|$)/.test(pathname)
+  const inPlaza = /^\/(plaza|requests|forum|polls)(\/|$)/.test(pathname)
   const navItems: { to: string; label: string; end?: boolean; dot?: boolean; lit?: boolean }[] = [
     { to: '/', label: t('nav.dashboard'), end: true },
     { to: '/plaza', label: t('nav.plaza'), lit: inPlaza },

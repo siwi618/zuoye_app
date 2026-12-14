@@ -7,6 +7,10 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 // Backend error details that have a translated message.
 const KNOWN_ERRORS: Record<string, string> = {
   content_rejected: 'common.contentRejected',
+  poll_closed: 'poll.errClosed',
+  poll_already_voted: 'poll.errVoted',
+  poll_bad_choice: 'poll.errChoice',
+  poll_has_votes: 'poll.cantDelete',
   file_too_large: 'media.tooLarge',
   unsupported_media_type: 'media.unsupported',
   unreadable_video: 'media.unreadable',

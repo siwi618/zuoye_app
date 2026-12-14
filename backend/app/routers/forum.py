@@ -7,11 +7,14 @@ from app.schemas.forum import (
     CommentSort,
     ForumTag,
     LikeResult,
+    PollState,
     PostCreate,
+    PostKind,
     PostRead,
     PostSort,
     TimeRange,
     ViewResult,
+    VoteCreate,
 )
 from app.services import forum as svc
 
@@ -25,9 +28,21 @@ def list_posts(
     sort: PostSort = Query(default=PostSort.hot),
     time_range: TimeRange = Query(default=TimeRange.all, alias="range"),
     q: str | None = Query(default=None, max_length=100),
+    # 请求广场 tabs: 讨论 asks for discussions, 投票 for polls (and its filter); 全部 for both.
+    kind: PostKind | None = Query(default=None),
+    poll_state: PollState | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[PostRead]:
-    return svc.list_posts(user.id, tag=tag, sort=sort, time_range=time_range, q=q, limit=limit)
+    return svc.list_posts(
+        user.id,
+        tag=tag,
+        sort=sort,
+        time_range=time_range,
+        q=q,
+        kind=kind,
+        poll_state=poll_state,
+        limit=limit,
+    )
 
 
 @router.post("/posts", response_model=PostRead, status_code=201)
@@ -43,6 +58,16 @@ def get_post(user: CurrentUserDep, post_id: str) -> PostRead:
 @router.delete("/posts/{post_id}", status_code=204)
 def delete_post(user: CurrentUserDep, post_id: str) -> None:
     svc.delete_post(user.id, post_id)
+
+
+@router.post("/posts/{post_id}/vote", response_model=PostRead)
+def vote(user: CurrentUserDep, post_id: str, payload: VoteCreate) -> PostRead:
+    return svc.vote(user.id, post_id, payload.option_ids)
+
+
+@router.post("/posts/{post_id}/end", response_model=PostRead)
+def end_poll(user: CurrentUserDep, post_id: str) -> PostRead:
+    return svc.end_poll(user.id, post_id)
 
 
 @router.post("/posts/{post_id}/view", response_model=ViewResult)

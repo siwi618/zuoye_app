@@ -9,7 +9,10 @@ from app.schemas.forum import (
     CommentSort,
     ForumTag,
     LikeResult,
+    PollRead,
+    PollState,
     PostCreate,
+    PostKind,
     PostRead,
     PostSort,
     TimeRange,
@@ -18,6 +21,7 @@ from app.schemas.forum import (
 from app.schemas.request import ProfileSummary
 from app.schemas.media import MediaRead
 from app.services import media as media_svc
+from app.services import polls
 from app.services import search
 from app.services.moderation import ensure_allowed
 from app.supabase_client import get_supabase
@@ -87,6 +91,7 @@ def _hydrate_post(
     liked: set[str],
     media_by_id: dict[str, MediaRead],
     top_comment: TopComment | None = None,
+    poll: PollRead | None = None,
 ) -> PostRead:
     return PostRead(
         id=row["id"],
@@ -101,6 +106,8 @@ def _hydrate_post(
         liked_by_me=row["id"] in liked,
         created_at=row["created_at"],
         top_comment=top_comment,
+        kind=row.get("kind") or PostKind.discussion.value,
+        poll=poll,
     )
 
 
@@ -202,13 +209,26 @@ def list_posts(
     sort: PostSort = PostSort.hot,
     time_range: TimeRange = TimeRange.all,
     q: str | None = None,
+    kind: PostKind | None = None,
+    poll_state: PollState | None = None,
     limit: int = 50,
 ) -> list[PostRead]:
     deleted = _deleted_user_ids()
     matched = search.any_field(["title", "body"], q)
+    if poll_state:
+        kind = PostKind.poll
+    poll_ids = polls.ids_for_state(user_id, poll_state) if poll_state else None
+    if poll_ids is not None and not poll_ids:
+        return []
 
     def base():
         query = get_supabase().table("forum_posts").select("*").eq("moderation_flagged", False)
+        if kind:
+            query = query.eq("kind", kind.value)
+        if poll_ids is not None:
+            query = query.in_("id", poll_ids)
+        if poll_state == PollState.mine:
+            query = query.eq("author_id", user_id)
         if tag:
             query = query.eq("tag", tag.value)
         if time_range in _RANGE_DELTAS:
@@ -246,18 +266,24 @@ def list_posts(
     liked = _liked_ids("forum_post_likes", "post_id", user_id, post_ids)
     media_by_id = media_svc.fetch(media_svc.all_ids(rows))
     top = _top_comments(post_ids, deleted)
-    return [_hydrate_post(r, profiles, liked, media_by_id, top.get(r["id"])) for r in rows]
+    poll_by_id = polls.attach(user_id, rows)
+    return [
+        _hydrate_post(r, profiles, liked, media_by_id, top.get(r["id"]), poll_by_id.get(r["id"]))
+        for r in rows
+    ]
 
 
 def get_post(user_id: str, post_id: str) -> PostRead:
     row = _get_post_row(post_id)
     profiles = _fetch_profiles({row["author_id"]})
     liked = _liked_ids("forum_post_likes", "post_id", user_id, [row["id"]])
-    return _hydrate_post(row, profiles, liked, media_svc.fetch(media_svc.all_ids([row])))
+    poll = polls.attach(user_id, [row], with_voters=True).get(row["id"])
+    return _hydrate_post(row, profiles, liked, media_svc.fetch(media_svc.all_ids([row])), poll=poll)
 
 
 def create_post(user_id: str, payload: PostCreate) -> PostRead:
-    moderated = ensure_allowed(payload.title, payload.body)
+    options = payload.poll.options if payload.poll else []
+    moderated = ensure_allowed(payload.title, payload.body, *options)
     media_ids = media_svc.validate_attachments(user_id, payload.media_ids)
     inserted = (
         get_supabase()
@@ -269,6 +295,9 @@ def create_post(user_id: str, payload: PostCreate) -> PostRead:
             "tag": payload.tag.value,
             "media_ids": media_ids,
             "moderated": moderated,
+            "kind": (PostKind.poll if payload.poll else PostKind.discussion).value,
+            # The option labels, for the moderation sweep to re-check with the title and body.
+            "poll_text": "\n".join(options) or None,
         })
         .execute()
         .data
@@ -279,6 +308,14 @@ def create_post(user_id: str, payload: PostCreate) -> PostRead:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create post",
         )
+    if payload.poll:
+        try:
+            polls.create(row["id"], payload.poll)
+        except Exception:
+            # Don't leave a poll without its options behind.
+            get_supabase().table("forum_posts").delete().eq("id", row["id"]).execute()
+            raise
+        return get_post(user_id, row["id"])
     profiles = _fetch_profiles({user_id})
     return _hydrate_post(row, profiles, set(), media_svc.fetch(set(media_ids)))
 
@@ -290,6 +327,9 @@ def delete_post(user_id: str, post_id: str) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the author can delete this post",
         )
+    # Once someone has voted, a poll can only be ended early, not deleted.
+    if row.get("kind") == PostKind.poll.value and polls.voter_count(post_id) > 0:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=polls.POLL_HAS_VOTES)
     comments = (
         get_supabase().table("forum_comments").select("media_ids").eq("post_id", post_id)
         .execute().data
@@ -297,6 +337,22 @@ def delete_post(user_id: str, post_id: str) -> None:
     )
     get_supabase().table("forum_posts").delete().eq("id", post_id).execute()
     media_svc.delete(list(media_svc.all_ids([row, *comments])))
+
+
+def vote(user_id: str, post_id: str, option_ids: list[str]) -> PostRead:
+    row = _get_post_row(post_id)
+    if row.get("kind") != PostKind.poll.value:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poll not found")
+    polls.vote(user_id, post_id, option_ids)
+    return get_post(user_id, post_id)
+
+
+def end_poll(user_id: str, post_id: str) -> PostRead:
+    row = _get_post_row(post_id)
+    if row.get("kind") != PostKind.poll.value:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poll not found")
+    polls.end_early(user_id, row)
+    return get_post(user_id, post_id)
 
 
 def record_view(post_id: str) -> int:

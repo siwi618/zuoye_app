@@ -21,7 +21,7 @@ type Item = { kind: 'request'; row: RequestRead } | { kind: 'discussion'; row: P
 
 const isFinished = (item: Item) => item.kind === 'request' && item.row.status === 'completed'
 
-// 请求广场 › 全部: 「等人帮忙」 across the top, then requests and posts together, newest first,
+// 请求广场 › 全部: 「等人帮忙」 across the top, then requests, discussions and polls together, newest first,
 // finished requests last. Open requests live in the strip only, so the grid has the taken and
 // finished ones; while searching the strip hides and the grid takes open ones too. Newest first is
 // the only order: requests have no views to rank by, so "hottest" across both would mean nothing.

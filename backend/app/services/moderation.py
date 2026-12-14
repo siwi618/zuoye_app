@@ -43,7 +43,7 @@ _SWEEP_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("profiles", ("display_name",)),
     ("requests", ("topic", "description", "meeting_info")),
     ("feedbacks", ("comment",)),
-    ("forum_posts", ("title", "body")),
+    ("forum_posts", ("title", "body", "poll_text")),
     ("forum_comments", ("body",)),
     ("request_messages", ("body",)),
     ("request_comments", ("body",)),

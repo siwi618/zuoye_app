@@ -5,6 +5,45 @@ import type { MediaRead } from './media'
 export type PostSort = 'hot' | 'new' | 'mine'
 export type TimeRange = 'all' | 'day' | 'week' | 'month'
 export type CommentSort = 'top' | 'new'
+export type PostKind = 'discussion' | 'poll'
+// The 投票 tab's filter.
+export type PollState = 'open' | 'closed' | 'voted' | 'mine'
+
+export interface PollVoter {
+  // All null: the voter deleted their account (已注销的同学); their vote still counts.
+  id: string | null
+  display_name: string | null
+  worn_badge?: string | null
+}
+
+export interface PollOption {
+  id: string
+  label: string
+  // Null while the caller may not see results yet (投完才能看).
+  vote_count: number | null
+  // Who chose it, oldest first: on the poll's own page only, once results are visible.
+  voters: PollVoter[] | null
+}
+
+export interface PollRead {
+  multi: boolean
+  max_choices: number
+  closes_at: string
+  ended_early_at: string | null
+  closed: boolean
+  voter_count: number
+  // The options the caller chose; null if they haven't voted.
+  my_choices: string[] | null
+  results_visible: boolean
+  options: PollOption[]
+}
+
+export interface PollCreate {
+  multi: boolean
+  max_choices: number
+  options: string[]
+  closes_at: string  // ISO 8601, 1 hour to 3 months ahead
+}
 
 export interface PostRead {
   id: string
@@ -20,6 +59,8 @@ export interface PostRead {
   created_at: string
   // Most-liked comment, only included in the post list.
   top_comment?: TopComment | null
+  kind: PostKind
+  poll: PollRead | null
 }
 
 export interface TopComment {
@@ -34,6 +75,8 @@ export interface PostCreate {
   body: string
   tag: string
   media_ids?: string[]
+  // Set to start a poll; its body (补充说明) may then be empty.
+  poll?: PollCreate
 }
 
 export interface CommentRead {
@@ -62,6 +105,8 @@ export interface ListPostsParams {
   sort?: PostSort
   range?: TimeRange
   q?: string  // 请求广场 search: title or body contains it
+  kind?: PostKind  // left out: discussions and polls together (请求广场 › 全部)
+  poll_state?: PollState
   limit?: number
 }
 
@@ -87,6 +132,17 @@ export function createPost(payload: PostCreate): Promise<PostRead> {
     method: 'POST',
     body: JSON.stringify(payload),
   })
+}
+
+export function votePoll(id: string, optionIds: string[]): Promise<PostRead> {
+  return apiFetch<PostRead>(`/forum/posts/${id}/vote`, {
+    method: 'POST',
+    body: JSON.stringify({ option_ids: optionIds }),
+  })
+}
+
+export function endPoll(id: string): Promise<PostRead> {
+  return apiFetch<PostRead>(`/forum/posts/${id}/end`, { method: 'POST' })
 }
 
 export function deletePost(id: string): Promise<void> {

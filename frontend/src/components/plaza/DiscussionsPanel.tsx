@@ -27,14 +27,17 @@ export function DiscussionsPanel({ q }: { q: string }) {
   const query = useQuery({
     // Keep showing the current results while a new filter loads.
     placeholderData: keepPreviousData,
-    queryKey: ['forum-posts', { tag, sort, range, q }],
+    queryKey: ['forum-posts', { kind: 'discussion', tag, sort, range, q }],
     queryFn: () =>
       listPosts({
+        kind: 'discussion',
         tag: tag === ANY ? undefined : tag,
         sort,
         range,
         q: q || undefined,
       }),
+    // Only discussions, even from a backend that doesn't know the filter yet (mid-deploy).
+    select: (posts) => posts.filter((p) => p.kind !== 'poll'),
   })
 
   return (

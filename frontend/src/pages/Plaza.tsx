@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { HandHelping, MessagesSquare, Plus, Search, X } from 'lucide-react'
+import { HandHelping, MessagesSquare, Plus, Search, Vote, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,14 +12,15 @@ import {
 } from '@/components/ui/dialog'
 import { AllPanel } from '@/components/plaza/AllPanel'
 import { DiscussionsPanel } from '@/components/plaza/DiscussionsPanel'
+import { PollsPanel } from '@/components/plaza/PollsPanel'
 import { RequestsPanel } from '@/components/plaza/RequestsPanel'
 import { SUBJECT_OPTIONS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
-// 请求广场 (/plaza): 浏览请求 and 讨论区 in one place. ?type= picks the tab: all (default),
-// request (the old 浏览请求) or discussion (the old 讨论区); /requests and /forum land here.
+// 请求广场 (/plaza): 浏览请求, 讨论区 and 投票 in one place. ?type= picks the tab: all (default),
+// request (the old 浏览请求), discussion (the old 讨论区) or poll; /requests and /forum land here.
 // One search box above the tabs narrows whichever tab is open.
-const TYPES = ['all', 'request', 'discussion'] as const
+const TYPES = ['all', 'request', 'discussion', 'poll'] as const
 type PlazaType = (typeof TYPES)[number]
 const SEARCH_DELAY = 300
 
@@ -54,6 +55,7 @@ export function Plaza() {
   const publish = () => {
     if (type === 'request') navigate('/requests/new')
     else if (type === 'discussion') navigate('/forum/new')
+    else if (type === 'poll') navigate('/polls/new')
     else setChoosing(true)
   }
 
@@ -125,17 +127,19 @@ export function Plaza() {
         <RequestsPanel q={q} qSubjects={qSubjects} />
       ) : type === 'discussion' ? (
         <DiscussionsPanel q={q} />
+      ) : type === 'poll' ? (
+        <PollsPanel q={q} />
       ) : (
         <AllPanel q={q} qSubjects={qSubjects} />
       )}
 
       <Dialog open={choosing} onOpenChange={setChoosing}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t('plaza.publishTitle')}</DialogTitle>
             <DialogDescription className="sr-only">{t('plaza.publishTitle')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <PublishChoice
               to="/requests/new"
               icon={<HandHelping className="size-5" />}
@@ -149,6 +153,13 @@ export function Plaza() {
               tone="bg-slate-500 text-white"
               title={t('plaza.kind.discussion')}
               blurb={t('plaza.publishDiscussion')}
+            />
+            <PublishChoice
+              to="/polls/new"
+              icon={<Vote className="size-5" />}
+              tone="bg-violet-600 text-white"
+              title={t('plaza.kind.poll')}
+              blurb={t('plaza.publishPoll')}
             />
           </div>
         </DialogContent>

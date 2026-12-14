@@ -11,6 +11,7 @@ import { deletePost, getPost, recordView, togglePostLike } from '@/api/forum'
 import { KindTag } from '@/components/plaza/KindTag'
 import { MediaGallery } from '@/components/MediaGallery'
 import { CommentSection } from '@/components/comments/CommentSection'
+import { PollSection } from '@/components/poll/PollSection'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import { findPostInLists, forumComments, patchPost, snapshotForum } from '@/lib/forumCache'
@@ -82,12 +83,14 @@ export function PostDetail() {
     },
   })
 
+  const back = post.data?.kind === 'poll' ? '/plaza?type=poll' : '/plaza?type=discussion'
+
   const remove = useMutation({
     mutationFn: () => deletePost(id!),
     onSuccess: () => {
       toast.success(t('forum.deleted'))
       void queryClient.invalidateQueries({ queryKey: ['forum-posts'] })
-      navigate('/plaza?type=discussion', { replace: true })
+      navigate(back, { replace: true })
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : t('common.error')),
   })
@@ -106,11 +109,14 @@ export function PostDetail() {
   const p = post.data
   const initials = p.author.display_name.slice(0, 2).toUpperCase()
   const isAuthor = p.author.id === userId
+  const poll = p.kind === 'poll' ? p.poll : null
+  // Once someone has voted, a poll can only be ended early, not deleted.
+  const canDelete = isAuthor && !(poll && poll.voter_count > 0)
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <Link
-        to="/plaza?type=discussion"
+        to={back}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
@@ -119,7 +125,7 @@ export function PostDetail() {
 
       <article className="rounded-2xl border border-border/60 bg-card p-6 shadow-soft">
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          <KindTag kind="discussion" />
+          <KindTag kind={poll ? 'poll' : 'discussion'} />
           <Badge variant="brand">{t(`forumTags.${p.tag}`, { defaultValue: p.tag })}</Badge>
         </div>
         <h1 className="text-2xl font-bold leading-snug tracking-tight">{p.title}</h1>
@@ -135,10 +141,13 @@ export function PostDetail() {
           <span>{new Date(p.created_at).toLocaleString()}</span>
         </div>
 
-        <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90">
-          {p.body}
-        </p>
+        {p.body && (
+          <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90">
+            {p.body}
+          </p>
+        )}
         <MediaGallery media={p.media} className="mt-4" />
+        {poll && <PollSection key={`${poll.my_choices ? 'v' : 'n'}${poll.closed ? 'c' : 'o'}`} post={p} poll={poll} isAuthor={isAuthor} />}
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4 text-sm text-muted-foreground">
           <Button
@@ -158,7 +167,7 @@ export function PostDetail() {
             <MessageCircle className="size-4" />
             {p.comment_count}
           </span>
-          {isAuthor && (
+          {canDelete && (
             <Button
               variant="ghost"
               size="sm"

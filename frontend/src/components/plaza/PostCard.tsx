@@ -7,12 +7,22 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { CardThumbnail } from '@/components/CardThumbnail'
 import { BadgeTag } from '@/components/BadgeTag'
 import { KindTag } from '@/components/plaza/KindTag'
+import { PollCard } from '@/components/plaza/PollCard'
 import type { PostRead } from '@/api/forum'
 import { cn } from '@/lib/utils'
 
-// A 讨论 post on 请求广场 (and the 讨论 tab): type and topic, title, a line of the body, and its
-// views, likes, comments and most-liked comment.
+// A post on 请求广场: a poll gets its own card (PollCard), a discussion this one.
 export function PostCard({ post }: { post: PostRead }) {
+  return post.kind === 'poll' && post.poll ? (
+    <PollCard post={post} poll={post.poll} />
+  ) : (
+    <DiscussionCard post={post} />
+  )
+}
+
+// A 讨论 post (also on the 讨论 tab): type and topic, title, a line of the body, and its views,
+// likes, comments and most-liked comment.
+function DiscussionCard({ post }: { post: PostRead }) {
   const { t } = useTranslation()
   const initials = post.author.display_name.slice(0, 2).toUpperCase()
 
