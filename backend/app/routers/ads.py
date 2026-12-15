@@ -1,7 +1,18 @@
 from fastapi import APIRouter, status
 
 from app.deps import CurrentUserDep
-from app.schemas.ads import AdCreate, AdManaged, AdReport, AdReview, CheerState, CouncilAds, HomeAd
+from app.schemas.ads import (
+    AdCreate,
+    AdManaged,
+    AdReport,
+    AdReview,
+    CheerState,
+    CouncilAds,
+    HomeAd,
+    PromoteState,
+    StudentAdCreate,
+    StudentAdRead,
+)
 from app.services import ads as svc
 
 router = APIRouter(prefix="/ads", tags=["ads"])
@@ -54,3 +65,28 @@ def review(user: CurrentUserDep, ad_id: str, payload: AdReview) -> AdManaged:
 @router.post("/{ad_id}/withdraw", response_model=AdManaged)
 def withdraw(user: CurrentUserDep, ad_id: str) -> AdManaged:
     return svc.withdraw(user.id, ad_id)
+
+
+# ---- students promote their own polls and discussions (migration 0045) -------------------------
+@router.get("/promote/{post_id}", response_model=PromoteState)
+def promote_state(user: CurrentUserDep, post_id: str) -> PromoteState:
+    """The 「推广到主页」 button on the caller's own poll or discussion."""
+    return svc.promote_state(user.id, post_id)
+
+
+@router.post("/promote", response_model=StudentAdRead, status_code=status.HTTP_201_CREATED)
+def promote(user: CurrentUserDep, payload: StudentAdCreate) -> StudentAdRead:
+    """Put in an ad for the caller's own post. The AI looks at once: the answer says whether it
+    went up (or into the queue), was turned down (with the reason), or waits for the council."""
+    return svc.promote(user.id, payload)
+
+
+@router.post("/student/{ad_id}/review", response_model=StudentAdRead)
+def review_student(user: CurrentUserDep, ad_id: str, payload: AdReview) -> StudentAdRead:
+    """Anyone on the student council."""
+    return svc.review_student(user.id, ad_id, payload)
+
+
+@router.post("/student/{ad_id}/withdraw", response_model=StudentAdRead)
+def withdraw_student(user: CurrentUserDep, ad_id: str) -> StudentAdRead:
+    return svc.withdraw_student(user.id, ad_id)

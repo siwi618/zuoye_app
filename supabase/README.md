@@ -56,3 +56,9 @@ supabase db push
 - The **frontend** uses the Supabase JS client with the **anon key**. It can sign up / sign in users and read public data (profiles, requests, feedbacks, leaderboard).
 - The **backend (FastAPI)** uses the **service-role key**. It does all writes — creating requests, accepting them, recording feedback — after validating the caller's JWT.
 - This means even if someone sniffs the anon key, they can't mutate data without going through the backend's authorization checks.
+
+## Snippets
+
+`snippets/` holds SQL run by hand now and then, not migrations:
+
+- `new-feature-notice.sql` — put a 新功能公告 on the home page when a feature ships.

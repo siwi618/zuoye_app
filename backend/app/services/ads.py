@@ -1,4 +1,5 @@
-"""主页广告位 (migration 0044): which banners the home page shows, and the council's ads.
+"""主页广告位 (migrations 0044, 0045): which banners the home page shows, the council's ads, and
+students' ads for their own polls and discussions.
 
 The rules (Ken, 2026-12-15), so the slot runs itself:
 - system ads (the month's champion, new-feature notices) need no review;
@@ -13,6 +14,17 @@ The rules (Ken, 2026-12-15), so the slot runs itself:
   club once clubs post);
 - an ad at least 30 people saw and more than half of them closed (✕) goes to the back;
 - 3 reports hide an ad until the president or vice looks.
+
+Students' ads (Ken, 2026-12-15; migration 0045):
+- anyone may promote a poll or discussion they posted, at most 2 a (Beijing) month (ones turned
+  down don't count) and 5 tries a day; up for at most 7 days, a poll's ending when it closes;
+- the AI looks first (services/ad_review.py): pass → up, reject → turned down with its reason
+  (the student sees it), unsure or unreachable → waits for anyone on the council;
+- at most 2 on the home page at once; the rest wait their turn, and an ad's days start counting
+  only when it gets a place (started_at); they come after everything else, but once there is one
+  the others leave it at least 1 of the 5 places;
+- reports, ✕ and going to the back work as for the council's; anyone on the council can take one
+  down, or put back one the AI turned down.
 """
 
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -21,15 +33,22 @@ from fastapi import HTTPException, status
 from postgrest.exceptions import APIError
 
 from app.schemas.ads import (
+    AdAuthor,
     AdCreate,
+    AdDiscussion,
     AdManaged,
+    AdPoll,
     AdReview,
     Champion,
     CheerState,
     CouncilAds,
     HomeAd,
+    PromoteState,
+    StudentAdCreate,
+    StudentAdRead,
     SystemAdRead,
 )
+from app.services import ad_review
 from app.services.guide import COUNCIL_REQUIRED, council_role, people
 from app.services.moderation import ensure_allowed
 from app.supabase_client import get_supabase
@@ -43,13 +62,19 @@ _BEIJING = timezone(timedelta(hours=8))
 _LEADERS = ("president", "vice")
 
 SHOWN = 5  # Ken 12-15: up to 5 at once (was 3); may grow
-ORG_CAP = {"council": 2, "system": 2}  # at most this many at once from each
+STUDENT_SLOTS = 2  # Ken 12-15: students' ads on the home page at once; the rest wait their turn
+# At most this many at once from each.
+ORG_CAP = {"council": 2, "system": 2, "student": STUDENT_SLOTS}
 LEAD_DAYS = 14  # an event's ad goes up at most this many days before it
 WEEKLY = 2  # ads one person may post in 7 days
 TRUST_AFTER = 2  # approved ads (since the last takedown) after which no review is needed
 REPORTS_TO_HIDE = 3
 DEMOTE_MIN_SEEN = 30
 DEMOTE_SHARE = 0.5
+MONTHLY = 2  # students' ads one person may put in a Beijing month (turned-down ones don't count)
+DAILY_TRIES = 5  # students' ads one person may send in a day, turned down or not
+STUDENT_DAYS = 7
+_STUDENT_KINDS = ("poll", "discussion")
 
 # Errors the frontend turns into words (api/client.ts KNOWN_ERRORS).
 NOT_FOUND = "ad_not_found"
@@ -59,6 +84,12 @@ WEEKLY_LIMIT = "ad_weekly_limit"
 EVENT_TAKEN = "ad_event_taken"  # the event already has an ad up or waiting
 BAD_STATE = "ad_bad_state"  # e.g. approving one already taken down
 NOT_YOURS = "ad_not_yours"
+POST_NOT_FOUND = "ad_post_not_found"
+POST_NOT_YOURS = "ad_post_not_yours"
+POLL_CLOSED = "ad_poll_closed"
+POST_TAKEN = "ad_post_taken"  # the post already has an ad up, waiting or in the queue
+MONTH_LIMIT = "ad_month_limit"
+TRY_LIMIT = "ad_try_limit"
 
 
 def _today() -> date:
@@ -115,9 +146,13 @@ def home(user_id: str) -> list[HomeAd]:
     events = _events([r["guide_event_id"] for r in rows if r.get("guide_event_id")])
     live = []
     for r in rows:
+        if r["org"] == "student":
+            continue  # below: whose turn it is doesn't depend on who is looking
         window = _window(r, events.get(r.get("guide_event_id") or ""))
         if window and window[0] <= today <= window[1]:
             live.append(r)
+    students, posts = _student_live(today)
+    live += students
     ids = [r["id"] for r in live]
     seen = _counts(_SEEN, ids)
     closed_by_me = {s["ad_id"] for s in seen if s["user_id"] == user_id and s["dismissed_at"]}
@@ -137,14 +172,20 @@ def home(user_id: str) -> list[HomeAd]:
             group = 1
         elif r["kind"] == "event":
             group = 2
-        else:
+        elif r["kind"] == "notice":
             group = 3
-        return (demoted(r["id"]), group, lo or date.max, r["created_at"])
+        else:
+            group = 4  # students' (clubs' will come before them)
+        return (demoted(r["id"]), group, lo or date.max, r.get("started_at") or r["created_at"])
 
+    # Once there is a student's ad, the others leave it at least one place.
+    others_max = SHOWN - (1 if any(r["org"] == "student" for r in live) else 0)
     picked: list[dict] = []
     per_org: dict[str, int] = {}
     for r in sorted(live, key=order):
         if per_org.get(r["org"], 0) >= ORG_CAP.get(r["org"], 1):
+            continue
+        if r["org"] != "student" and len(picked) - per_org.get("student", 0) >= others_max:
             continue
         per_org[r["org"]] = per_org.get(r["org"], 0) + 1
         picked.append(r)
@@ -159,6 +200,9 @@ def home(user_id: str) -> list[HomeAd]:
         champ = champions.get(r.get("champion_month") or "")
         if r["kind"] == "champion" and not champ:
             continue  # the account is gone
+        if r["org"] == "student":
+            out.append(_student_home(r, posts[r["forum_post_id"]]))
+            continue
         if r["kind"] == "event":
             title, link = ev.get("title", ""), f"/tools/guide/{r['guide_event_id']}"
         else:
@@ -275,7 +319,7 @@ def report(user_id: str, ad_id: str, reason: str) -> None:
         if exc.code != _UNIQUE_VIOLATION:
             raise
         return  # once per person
-    if ad["kind"] == "event" and len(_counts(_REPORTS, [ad_id])) >= REPORTS_TO_HIDE:
+    if ad["org"] != "system" and len(_counts(_REPORTS, [ad_id])) >= REPORTS_TO_HIDE:
         db.table(_ADS).update({"status": "hidden", "reminded_at": None}).eq("id", ad_id).eq(
             "status", "approved"
         ).execute()
@@ -356,10 +400,12 @@ def _managed(rows: list[dict], user_id: str, leader: bool) -> list[AdManaged]:
     return out
 
 
-def waiting() -> int:
-    """Council ads a leader should look at: waiting for review, or hidden by reports."""
+def waiting(leader: bool) -> int:
+    """Ads someone on the council should look at (waiting for review, or hidden by reports):
+    students' for everyone on the council, the council's own for the president and vice too."""
     return len(
-        get_supabase().table(_ADS).select("id").eq("org", "council")
+        get_supabase().table(_ADS).select("id")
+        .in_("org", ["council", "student"] if leader else ["student"])
         .in_("status", ["pending", "hidden"]).execute().data
         or []
     )
@@ -384,8 +430,15 @@ def council_ads(user_id: str) -> CouncilAds:
     )
     waiting = {"pending": 0, "hidden": 1}
     rows.sort(key=lambda r: waiting.get(r["status"], 2))
+    students = (
+        get_supabase().table(_ADS).select("*").eq("org", "student")
+        .gte("created_at", since).order("created_at", desc=True).limit(50).execute().data
+        or []
+    )
+    students.sort(key=lambda r: waiting.get(r["status"], 2))
     return CouncilAds(
         ads=_managed(rows, user_id, leader),
+        students=_student_read(students, council=True),
         system=_system_ads(),
         can_review=leader,
         trusted=_trusted(user_id),
@@ -518,3 +571,420 @@ def withdraw(user_id: str, ad_id: str) -> AdManaged:
     if not saved:
         raise _err(status.HTTP_409_CONFLICT, BAD_STATE)
     return _managed(saved, user_id, role in _LEADERS)[0]
+
+
+# ---- students' ads (migration 0045) ------------------------------------------------------------
+def _posts(ids: list[str]) -> dict[str, dict]:
+    """Posts with their poll (and its options in order) and author, for students' ads. Posts
+    hidden by moderation or by a deleted author are left out, as on the forum."""
+    ids = list({i for i in ids if i})
+    if not ids:
+        return {}
+    db = get_supabase()
+    rows = (
+        db.table("forum_posts")
+        .select("id,author_id,title,body,kind,tag,comment_count,like_count,view_count,moderation_flagged")
+        .in_("id", ids).execute().data
+        or []
+    )
+    rows = [r for r in rows if not r.get("moderation_flagged")]
+    authors = {
+        p["id"]: p
+        for p in (
+            db.table("profiles").select("id,display_name,avatar_url,is_deleted")
+            .in_("id", list({r["author_id"] for r in rows})).execute().data
+            or []
+        )
+        if not p.get("is_deleted")
+    } if rows else {}
+    polls = {
+        p["post_id"]: p
+        for p in (
+            db.table("forum_polls").select("post_id,multi,closes_at,ended_early_at,voter_count")
+            .in_("post_id", ids).execute().data
+            or []
+        )
+    }
+    options = (
+        db.table("forum_poll_options").select("post_id,position,label,vote_count")
+        .in_("post_id", list(polls)).execute().data
+        or []
+    ) if polls else []
+    out = {}
+    for r in rows:
+        if r["author_id"] not in authors:
+            continue
+        poll = polls.get(r["id"])
+        if r.get("kind") == "poll":
+            if not poll:
+                continue
+            poll = poll | {
+                "options": sorted(
+                    (o for o in options if o["post_id"] == r["id"]), key=lambda o: o["position"]
+                )
+            }
+        out[r["id"]] = r | {"author": authors[r["author_id"]], "poll": poll}
+    return out
+
+
+def _poll_end(post: dict) -> datetime | None:
+    poll = post.get("poll")
+    if not poll:
+        return None
+    end = datetime.fromisoformat(poll["closes_at"])
+    if poll.get("ended_early_at"):
+        end = min(end, datetime.fromisoformat(poll["ended_early_at"]))
+    return end
+
+
+def _poll_closed(post: dict) -> bool:
+    end = _poll_end(post)
+    return end is not None and end <= datetime.now(UTC)
+
+
+def _max_days(post: dict, today: date) -> int:
+    """7, or as many Beijing days as the poll has left (today and its last day included)."""
+    end = _poll_end(post)
+    if end is None:
+        return STUDENT_DAYS
+    return max(1, min(STUDENT_DAYS, (end.astimezone(_BEIJING).date() - today).days + 1))
+
+
+def _over(r: dict, post: dict | None, today: date) -> bool:
+    """A student's ad whose days are over, whose poll has closed, or whose post is gone."""
+    if post is None or _poll_closed(post):
+        return True
+    return bool(r.get("started_at")) and date.fromisoformat(r["show_to"]) < today
+
+
+def _end(rows: list[dict]) -> None:
+    """Mark approved students' ads that are over as ended, so their post can be promoted again."""
+    ids = [r["id"] for r in rows]
+    if ids:
+        get_supabase().table(_ADS).update({"status": "ended"}).in_("id", ids).eq(
+            "status", "approved"
+        ).execute()
+
+
+def _queue_key(r: dict) -> tuple:
+    return (r.get("reviewed_at") or r["created_at"], r["created_at"])
+
+
+def _student_live(today: date) -> tuple[list[dict], dict[str, dict]]:
+    """The students' ads with a place on the home page today (at most STUDENT_SLOTS), giving the
+    first in the queue a place when one is free; and their posts. The same for everyone: one
+    person's ✕ never moves the queue."""
+    db = get_supabase()
+    rows = (
+        db.table(_ADS).select("*").eq("org", "student").eq("status", "approved").execute().data
+        or []
+    )
+    posts = _posts([r["forum_post_id"] for r in rows])
+    over = [r for r in rows if _over(r, posts.get(r["forum_post_id"]), today)]
+    _end(over)
+    rows = [r for r in rows if r not in over]
+    started = [r for r in rows if r.get("started_at")]
+    queue = sorted((r for r in rows if not r.get("started_at")), key=_queue_key)
+    now = datetime.now(UTC).isoformat()
+    for r in queue[: max(0, STUDENT_SLOTS - len(started))]:
+        days = min(r["days"], _max_days(posts[r["forum_post_id"]], today))
+        saved = (
+            db.table(_ADS).update({
+                "started_at": now,
+                "show_from": today.isoformat(),
+                "show_to": (today + timedelta(days=days - 1)).isoformat(),
+            }).eq("id", r["id"]).is_("started_at", "null").execute().data
+        )
+        if not saved:  # someone else's request gave it its place a moment ago
+            saved = db.table(_ADS).select("*").eq("id", r["id"]).execute().data or []
+        started += [x for x in saved if x.get("started_at") and x["status"] == "approved"]
+    return started, posts
+
+
+def _fallback_line(post: dict) -> str:
+    """The line when the student left it empty: the poll's options, or the discussion's start."""
+    if post.get("poll"):
+        text = " / ".join(o["label"] for o in post["poll"]["options"])
+    else:
+        text = next((ln.strip() for ln in (post.get("body") or "").splitlines() if ln.strip()), "")
+    return text if len(text) <= 60 else text[:59] + "…"
+
+
+def _student_home(r: dict, post: dict) -> HomeAd:
+    poll = post.get("poll")
+    ad_poll = None
+    if poll:
+        total = sum(o["vote_count"] for o in poll["options"]) or 1
+        ad_poll = AdPoll(
+            voter_count=poll["voter_count"],
+            closes_at=_poll_end(post),
+            multi=poll["multi"],
+            shares=[round(o["vote_count"] / total, 2) for o in poll["options"]],
+        )
+    return HomeAd(
+        id=r["id"],
+        kind=r["kind"],
+        title=post["title"],
+        line=r["line"] or _fallback_line(post),
+        link=f"/forum/{post['id']}",
+        palette=r["palette"],
+        author=AdAuthor(
+            display_name=post["author"]["display_name"],
+            avatar_url=post["author"].get("avatar_url"),
+        ),
+        poll=ad_poll,
+        discussion=None if poll else AdDiscussion(
+            tag=post.get("tag") or "",
+            replies=post.get("comment_count") or 0,
+            likes=post.get("like_count") or 0,
+            views=post.get("view_count") or 0,
+        ),
+    )
+
+
+def _month_start() -> str:
+    today = _today()
+    return datetime(today.year, today.month, 1, tzinfo=_BEIJING).astimezone(UTC).isoformat()
+
+
+def _month_count(user_id: str) -> int:
+    rows = (
+        get_supabase().table(_ADS).select("status").eq("org", "student").eq("created_by", user_id)
+        .gte("created_at", _month_start()).execute().data
+        or []
+    )
+    return sum(1 for r in rows if r["status"] != "rejected")
+
+
+def _tries_today(user_id: str) -> int:
+    since = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    return len(
+        get_supabase().table(_ADS).select("id").eq("org", "student").eq("created_by", user_id)
+        .gte("created_at", since).execute().data
+        or []
+    )
+
+
+def _student_read(rows: list[dict], council: bool = False) -> list[StudentAdRead]:
+    if not rows:
+        return []
+    db = get_supabase()
+    today = _today()
+    ids = [r["id"] for r in rows]
+    posts = _posts([r["forum_post_id"] for r in rows])
+    titles = {
+        p["id"]: p["title"]
+        for p in (
+            db.table("forum_posts").select("id,title")
+            .in_("id", list({r["forum_post_id"] for r in rows})).execute().data
+            or []
+        )
+    }
+    who = people(list({x for r in rows for x in (r.get("created_by"), r.get("reviewed_by")) if x}))
+    seen = _counts(_SEEN, ids)
+    reports = (
+        db.table(_REPORTS).select("ad_id,reason").in_("ad_id", ids).execute().data or []
+    ) if council else []
+    # The queue: approved, without a place yet, still worth showing; oldest approval first.
+    waiting_rows = (
+        db.table(_ADS).select("id,created_at,reviewed_at,forum_post_id,started_at,show_to")
+        .eq("org", "student").eq("status", "approved").execute().data
+        or []
+    )
+    queued_posts = _posts([r["forum_post_id"] for r in waiting_rows if not r.get("started_at")])
+    queue = [
+        r["id"]
+        for r in sorted(waiting_rows, key=_queue_key)
+        if not r.get("started_at") and r["forum_post_id"] in queued_posts
+        and not _poll_closed(queued_posts[r["forum_post_id"]])
+    ]
+    months: dict[str, int] = {}
+    if council:
+        for uid in {r["created_by"] for r in rows if r.get("created_by")}:
+            months[uid] = _month_count(uid)
+    out = []
+    for r in rows:
+        post = posts.get(r["forum_post_id"])
+        started = bool(r.get("started_at"))
+        ended = r["status"] == "ended" or (
+            r["status"] == "approved" and _over(r, post, today)
+        )
+        live = r["status"] == "approved" and started and not ended and (
+            date.fromisoformat(r["show_from"]) <= today
+        )
+        out.append(
+            StudentAdRead(
+                id=r["id"],
+                post_id=r["forum_post_id"],
+                kind=r["kind"],
+                post_title=titles.get(r["forum_post_id"], ""),
+                line=r["line"],
+                palette=r["palette"],
+                days=r["days"],
+                status=r["status"],
+                ai_verdict=r.get("ai_verdict"),
+                ai_note=r.get("ai_note") or "",
+                review_note=r.get("review_note") or "",
+                reviewed_by=who.get(r.get("reviewed_by") or ""),
+                created_by=who.get(r.get("created_by") or ""),
+                created_at=r["created_at"],
+                show_from=r["show_from"] if started else None,
+                show_to=r["show_to"] if started else None,
+                live=live,
+                ended=ended,
+                queue_ahead=queue.index(r["id"]) if r["id"] in queue else None,
+                seen=sum(1 for s in seen if s["ad_id"] == r["id"]),
+                dismissed=sum(1 for s in seen if s["ad_id"] == r["id"] and s["dismissed_at"]),
+                reports=[x["reason"] for x in reports if x["ad_id"] == r["id"]],
+                month_count=months.get(r.get("created_by") or "", 0),
+            )
+        )
+    return out
+
+
+def _own_post(user_id: str, post_id: str) -> dict:
+    post = _posts([post_id]).get(post_id)
+    if not post:
+        raise _err(status.HTTP_404_NOT_FOUND, POST_NOT_FOUND)
+    if post["author_id"] != user_id:
+        raise _err(status.HTTP_403_FORBIDDEN, POST_NOT_YOURS)
+    return post
+
+
+def _latest_for_post(post: dict) -> dict | None:
+    """The post's latest ad, marked ended first if its time is over."""
+    rows = (
+        get_supabase().table(_ADS).select("*").eq("forum_post_id", post["id"])
+        .order("created_at", desc=True).limit(1).execute().data
+        or []
+    )
+    if not rows:
+        return None
+    r = rows[0]
+    if r["status"] == "approved" and _over(r, post, _today()):
+        _end([r])
+        r = r | {"status": "ended"}
+    return r
+
+
+def promote_state(user_id: str, post_id: str) -> PromoteState:
+    """The 「推广到主页」 button on the caller's own poll or discussion."""
+    post = _own_post(user_id, post_id)
+    current = _latest_for_post(post)
+    month_left = max(0, MONTHLY - _month_count(user_id))
+    blocked = None
+    if current and current["status"] in ("pending", "approved", "hidden"):
+        blocked = "taken"
+    elif _poll_closed(post):
+        blocked = "poll_closed"
+    elif month_left == 0:
+        blocked = "month_limit"
+    return PromoteState(
+        current=_student_read([current])[0] if current else None,
+        month_left=month_left,
+        blocked=blocked,
+        max_days=_max_days(post, _today()),
+    )
+
+
+def promote(user_id: str, payload: StudentAdCreate) -> StudentAdRead:
+    """A student puts in an ad for their own poll or discussion; the AI looks at it at once."""
+    post = _own_post(user_id, payload.post_id)
+    if _poll_closed(post):
+        raise _err(status.HTTP_409_CONFLICT, POLL_CLOSED)
+    current = _latest_for_post(post)
+    if current and current["status"] in ("pending", "approved", "hidden"):
+        raise _err(status.HTTP_409_CONFLICT, POST_TAKEN)
+    if _month_count(user_id) >= MONTHLY:
+        raise _err(status.HTTP_429_TOO_MANY_REQUESTS, MONTH_LIMIT)
+    if _tries_today(user_id) >= DAILY_TRIES:
+        raise _err(status.HTTP_429_TOO_MANY_REQUESTS, TRY_LIMIT)
+    ensure_allowed(payload.line)
+    today = _today()
+    days = min(payload.days, _max_days(post, today))
+    answer = ad_review.review(
+        post["kind"] or "discussion",
+        post["title"],
+        post.get("body") or "",
+        [o["label"] for o in (post.get("poll") or {}).get("options", [])],
+        payload.line,
+    )
+    verdict, note = answer if answer else (None, "")
+    decided = verdict in ("pass", "reject")
+    row = {
+        "kind": "poll" if post.get("kind") == "poll" else "discussion",
+        "org": "student",
+        "forum_post_id": post["id"],
+        "days": days,
+        "line": payload.line,
+        "palette": payload.palette,
+        # Moved to the day it gets a place on the home page (_student_live).
+        "show_from": today.isoformat(),
+        "show_to": (today + timedelta(days=days - 1)).isoformat(),
+        "status": {"pass": "approved", "reject": "rejected"}.get(verdict or "", "pending"),
+        "created_by": user_id,
+        "reviewed_at": datetime.now(UTC).isoformat() if decided else None,
+        "ai_verdict": verdict,
+        "ai_note": note,
+    }
+    try:
+        saved = get_supabase().table(_ADS).insert(row).execute().data
+    except APIError as exc:
+        if exc.code == _UNIQUE_VIOLATION:
+            raise _err(status.HTTP_409_CONFLICT, POST_TAKEN) from exc
+        raise
+    return _student_read(saved)[0]
+
+
+def _fetch_student(ad_id: str) -> dict:
+    rows = get_supabase().table(_ADS).select("*").eq("id", ad_id).limit(1).execute().data
+    if not rows or rows[0]["org"] != "student":
+        raise _err(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+    return rows[0]
+
+
+def review_student(user_id: str, ad_id: str, payload: AdReview) -> StudentAdRead:
+    """Anyone on the council: approve one waiting, hidden by reports or turned down by the AI;
+    turn down one waiting; take down one up or in the queue."""
+    _require_council(user_id)
+    ad = _fetch_student(ad_id)
+    by_ai = ad["status"] == "rejected" and not ad.get("reviewed_by")
+    allowed = {
+        "approve": ("pending", "hidden") + (("rejected",) if by_ai else ()),
+        "reject": ("pending",),
+        "remove": ("approved", "hidden"),
+    }[payload.action]
+    if ad["status"] not in allowed:
+        raise _err(status.HTTP_409_CONFLICT, BAD_STATE)
+    new = {"approve": "approved", "reject": "rejected", "remove": "removed"}[payload.action]
+    db = get_supabase()
+    saved = (
+        db.table(_ADS).update({
+            "status": new,
+            "reviewed_by": user_id,
+            "reviewed_at": datetime.now(UTC).isoformat(),
+            "review_note": payload.note,
+        }).eq("id", ad_id).eq("status", ad["status"]).execute().data
+    )
+    if not saved:
+        raise _err(status.HTTP_409_CONFLICT, BAD_STATE)
+    if ad["status"] == "hidden" and new == "approved":
+        db.table(_REPORTS).delete().eq("ad_id", ad_id).execute()  # looked at: start again
+    return _student_read(saved, council=True)[0]
+
+
+def withdraw_student(user_id: str, ad_id: str) -> StudentAdRead:
+    """The student takes theirs back (waiting, in the queue or up); it still counts for the
+    month."""
+    ad = _fetch_student(ad_id)
+    if ad.get("created_by") != user_id:
+        raise _err(status.HTTP_403_FORBIDDEN, NOT_YOURS)
+    if ad["status"] not in ("pending", "approved", "hidden"):
+        raise _err(status.HTTP_409_CONFLICT, BAD_STATE)
+    saved = (
+        get_supabase().table(_ADS).update({"status": "withdrawn"})
+        .eq("id", ad_id).eq("status", ad["status"]).execute().data
+    )
+    if not saved:
+        raise _err(status.HTTP_409_CONFLICT, BAD_STATE)
+    return _student_read(saved)[0]

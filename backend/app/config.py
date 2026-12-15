@@ -23,6 +23,10 @@ class Settings(BaseSettings):
 
     # Optional: enables content moderation of user-posted text (see services/moderation.py).
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
+    # DeepSeek: the chat model that first looks at students' home-page ads (services/ad_review.py).
+    # Unset = no AI look, every ad waits for the student council.
+    deepseek_api_key: str = Field(default="", alias="DEEPSEEK_API_KEY")
+    ad_review_model: str = Field(default="deepseek-flash", alias="AD_REVIEW_MODEL")
 
     # Resend (Sending access for studycoral.com): emails a booker when the president cancels their
     # 场地预约. Unset = no email.

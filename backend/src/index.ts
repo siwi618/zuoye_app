@@ -12,6 +12,9 @@ interface Env {
   // Resend, Sending access for studycoral.com: the CAS lead's reminder email (here) and, in the
   // container, the email to a booker whose 场地预约 the president cancels. Unset = no email.
   RESEND_API_KEY?: string
+  // DeepSeek: the AI's first look at students' home-page ads (services/ad_review.py). Unset = every
+  // ad waits for the student council.
+  DEEPSEEK_API_KEY?: string
 }
 
 /**
@@ -37,6 +40,7 @@ export class ZuoyebangBackend extends Container<Env> {
       ENVIRONMENT: env.ENVIRONMENT,
       MEDIA_VIDEO_ENABLED: env.MEDIA_VIDEO_ENABLED,
       RESEND_API_KEY: env.RESEND_API_KEY ?? '',
+      DEEPSEEK_API_KEY: env.DEEPSEEK_API_KEY ?? '',
     }
   }
 }

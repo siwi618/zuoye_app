@@ -134,11 +134,11 @@ def council_status(user_id: str) -> CouncilStatus:
     lead = cas_svc.lead_id()
     if lead:
         out.cas_lead = people([lead]).get(lead)
-    if role in _LEADERS:
-        # 主页广告位: council ads waiting for the president or vice (a red dot on 学生会).
-        from app.services import ads as ads_svc  # ads imports this module
+    # 主页广告位: ads waiting for the council (a red dot on 学生会): students' for everyone on it
+    # (migration 0045), the council's own for the president and vice too.
+    from app.services import ads as ads_svc  # ads imports this module
 
-        out.ads_waiting = ads_svc.waiting()
+    out.ads_waiting = ads_svc.waiting(leader=role in _LEADERS)
     if role != "president":
         return out
 
