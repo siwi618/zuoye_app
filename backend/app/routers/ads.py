@@ -9,7 +9,7 @@ router = APIRouter(prefix="/ads", tags=["ads"])
 
 @router.get("/home", response_model=list[HomeAd])
 def home(user: CurrentUserDep) -> list[HomeAd]:
-    """The banners for the caller's home page, at most 3, in the order to show them."""
+    """The banners for the caller's home page, at most 5, in the order to show them."""
     return svc.home(user.id)
 
 

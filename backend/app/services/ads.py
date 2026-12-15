@@ -8,7 +8,7 @@ The rules (Ken, 2026-12-15), so the slot runs itself:
   goes up by itself;
 - an event's ad shows from at most 14 days before its first day until its last day; at most 2 a
   week per person;
-- the home page shows at most 3: today's events first, then the champion, the coming events (the
+- the home page shows at most 5 (Ken 12-15; was 3): today's events first, then the champion, the coming events (the
   nearest first), then notices; at most 2 from the council at once (1 per club once clubs post);
 - an ad at least 30 people saw and more than half of them closed (✕) goes to the back;
 - 3 reports hide an ad until the president or vice looks.
@@ -40,7 +40,7 @@ _UNIQUE_VIOLATION = "23505"
 _BEIJING = timezone(timedelta(hours=8))
 _LEADERS = ("president", "vice")
 
-SHOWN = 3
+SHOWN = 5  # Ken 12-15: up to 5 at once (was 3); may grow
 ORG_CAP = {"council": 2, "system": 2}  # at most this many at once from each
 LEAD_DAYS = 14  # an event's ad goes up at most this many days before it
 WEEKLY = 2  # ads one person may post in 7 days

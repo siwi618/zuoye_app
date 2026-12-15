@@ -19,7 +19,7 @@ import { PALETTES } from '@/lib/adPalettes'
 import { intlLocale } from '@/lib/time'
 import './AdBanner.css'
 
-// 主页广告位: the banners the backend picked (at most 3, in order), one at a time. Each kind has
+// 主页广告位: the banners the backend picked (at most 5, in order), one at a time. Each kind has
 // its own quick way in (Ken, 2026-12-15, fixed per kind): events sweep in on slanted blocks, or
 // swell out as rings on their day; the champion flashes in on platinum bands; notices flip in on
 // tiles. While one is up only a faint sheen moves (and the champion's trophy turns).
@@ -224,6 +224,9 @@ export function AdBanner({
   const root = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const [turn, setTurn] = useState(0) // remounts the content, so it comes in again
+  // Nothing is drawn until the first stinger covers the banner, so the first one comes in once
+  // (it used to show, be wiped over, and come in again). Reduced motion: shown at once.
+  const [revealed, setRevealed] = useState(reducedMotion)
   const [wipe, setWipe] = useState<{ id: number; pieces: React.ReactNode[]; fade: boolean } | null>(
     null,
   )
@@ -248,6 +251,7 @@ export function AdBanner({
       const swap = () => {
         setIndex(to)
         setTurn((n) => n + 1)
+        setRevealed(true)
       }
       if (reducedMotion()) {
         swap()
@@ -275,7 +279,7 @@ export function AdBanner({
     goRef.current = go
   }, [go])
   useEffect(() => {
-    const id = window.setTimeout(() => goRef.current(0), 200)
+    const id = window.setTimeout(() => goRef.current(0), 60)
     return () => clearTimeout(id)
   }, [])
 
@@ -363,66 +367,68 @@ export function AdBanner({
           root.current?.classList.remove('tilting')
         }}
       >
-        <Fragment key={`content-${turn}`}>
-          {v.rays && (
-            <div className="adb-rays">
-              {RAY_WIDTHS.map((w, i) => (
-                <i
-                  key={i}
-                  className="adb-ray"
-                  style={{
-                    width: w,
-                    background: `var(--c${(i % 3) + 1})`,
-                    animationDelay: `${i * 0.09}s`,
-                  }}
-                />
-              ))}
+        {revealed && (
+          <Fragment key={`content-${turn}`}>
+            {v.rays && (
+              <div className="adb-rays">
+                {RAY_WIDTHS.map((w, i) => (
+                  <i
+                    key={i}
+                    className="adb-ray"
+                    style={{
+                      width: w,
+                      background: `var(--c${(i % 3) + 1})`,
+                      animationDelay: `${i * 0.09}s`,
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="adb-count">{v.count}</div>
+            <div className="adb-body">
+              <span className="adb-tag">{v.tag}</span>
+              <h3 className="adb-title">{ad.title}</h3>
+              <p className="adb-line">{line(ad, t)}</p>
             </div>
-          )}
-          <div className="adb-count">{v.count}</div>
-          <div className="adb-body">
-            <span className="adb-tag">{v.tag}</span>
-            <h3 className="adb-title">{ad.title}</h3>
-            <p className="adb-line">{line(ad, t)}</p>
-          </div>
-          {champion && (
-            <div className="adb-trophy" aria-hidden>
-              <div className="glow" />
-              {glFailed ? (
-                <Trophy className="fallback" />
-              ) : (
-                <Suspense fallback={null}>
-                  <Trophy3D onFail={() => setGlFailed(true)} />
-                </Suspense>
+            {champion && (
+              <div className="adb-trophy" aria-hidden>
+                <div className="glow" />
+                {glFailed ? (
+                  <Trophy className="fallback" />
+                ) : (
+                  <Suspense fallback={null}>
+                    <Trophy3D onFail={() => setGlFailed(true)} />
+                  </Suspense>
+                )}
+                {SPARKS.map(([x, y], k) => (
+                  <i
+                    key={k}
+                    className="adb-spark"
+                    style={{ left: x, top: y, animationDelay: `${k * 0.9}s` }}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="adb-side">
+              {v.cheer && (
+                <button
+                  type="button"
+                  className={`adb-like${cheer.cheered ? ' on' : ''}${v.go ? ' hide-small' : ''}`}
+                  aria-pressed={cheer.cheered}
+                  onClick={toggleCheer}
+                >
+                  <span className="h">{v.cheerIcon}</span>{' '}
+                  {t(v.cheer, { count: cheer.cheers })}
+                </button>
               )}
-              {SPARKS.map(([x, y], k) => (
-                <i
-                  key={k}
-                  className="adb-spark"
-                  style={{ left: x, top: y, animationDelay: `${k * 0.9}s` }}
-                />
-              ))}
+              {v.go && ad.link && (
+                <Link to={ad.link} className="adb-go">
+                  {v.go}
+                </Link>
+              )}
             </div>
-          )}
-          <div className="adb-side">
-            {v.cheer && (
-              <button
-                type="button"
-                className={`adb-like${cheer.cheered ? ' on' : ''}${v.go ? ' hide-small' : ''}`}
-                aria-pressed={cheer.cheered}
-                onClick={toggleCheer}
-              >
-                <span className="h">{v.cheerIcon}</span>{' '}
-                {t(v.cheer, { count: cheer.cheers })}
-              </button>
-            )}
-            {v.go && ad.link && (
-              <Link to={ad.link} className="adb-go">
-                {v.go}
-              </Link>
-            )}
-          </div>
-        </Fragment>
+          </Fragment>
+        )}
         {champion && <div className="adb-holo" />}
         {!preview && (
           <div className="adb-corner">
