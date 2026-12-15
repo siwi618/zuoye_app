@@ -11,8 +11,9 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The games are plain files whose names don't change: browsers must ask each time whether they
-# still have the latest (a quick "not modified" when nothing changed), so an update reaches everyone
-# at once instead of mixing new and old files for hours.
+# The games are plain files whose names don't change: browsers should ask each time whether they
+# still have the latest (a quick "not modified" when nothing changed). Cloudflare's Browser Cache TTL
+# (4 hours) overrides this unless it is set to respect existing headers, so the game's script links
+# also carry a version (?v=) that is raised with every change.
 /games/*
   Cache-Control: no-cache
