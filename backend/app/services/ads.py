@@ -823,7 +823,8 @@ def _student_read(rows: list[dict], council: bool = False) -> list[StudentAdRead
                 days=r["days"],
                 status=r["status"],
                 ai_verdict=r.get("ai_verdict"),
-                ai_note=r.get("ai_note") or "",
+                # When the AI couldn't be asked, the note says why: for the council only.
+                ai_note=(r.get("ai_note") or "") if council or r.get("ai_verdict") else "",
                 review_note=r.get("review_note") or "",
                 reviewed_by=who.get(r.get("reviewed_by") or ""),
                 created_by=who.get(r.get("created_by") or ""),
@@ -902,14 +903,13 @@ def promote(user_id: str, payload: StudentAdCreate) -> StudentAdRead:
     ensure_allowed(payload.line)
     today = _today()
     days = min(payload.days, _max_days(post, today))
-    answer = ad_review.review(
+    verdict, note = ad_review.review(
         post["kind"] or "discussion",
         post["title"],
         post.get("body") or "",
         [o["label"] for o in (post.get("poll") or {}).get("options", [])],
         payload.line,
     )
-    verdict, note = answer if answer else (None, "")
     decided = verdict in ("pass", "reject")
     row = {
         "kind": "poll" if post.get("kind") == "poll" else "discussion",

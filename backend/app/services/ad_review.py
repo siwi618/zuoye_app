@@ -73,13 +73,21 @@ def _post_text(kind: str, title: str, body: str, options: list[str], line: str) 
     return "<post>\n" + "\n".join(parts) + "\n</post>"
 
 
+def _skip_note(exc: Exception) -> str:
+    """Why the AI couldn't be asked, for ai_note. Never the request: it holds the key."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"skipped: HTTP {exc.response.status_code} {exc.response.text[:120]}"
+    return f"skipped: {type(exc).__name__} {str(exc)[:120]}"
+
+
 def review(
     kind: str, title: str, body: str, options: list[str], line: str
-) -> tuple[Verdict, str] | None:
-    """(verdict, reason), or None if the AI couldn't be asked: the ad then waits for the council."""
+) -> tuple[Verdict | None, str]:
+    """(verdict, reason). verdict is None if the AI couldn't be asked: the ad then waits for the
+    council, and reason says what went wrong (only the council sees it)."""
     settings = get_settings()
     if not settings.deepseek_api_key:
-        return None
+        return None, "skipped: no DEEPSEEK_API_KEY"
     try:
         res = httpx.post(
             _URL,
@@ -102,8 +110,8 @@ def review(
         verdict, reason = answer["verdict"], str(answer["reason"]).strip()
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         logger.warning("Ad review skipped: %s", exc)
-        return None
+        return None, _skip_note(exc)
     if verdict not in ("pass", "reject", "unsure"):
         logger.warning("Ad review: unexpected verdict %r", verdict)
-        return None
+        return None, f"skipped: unexpected verdict {str(verdict)[:40]!r}"
     return verdict, reason[:200]
