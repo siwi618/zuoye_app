@@ -72,7 +72,7 @@ export function PromoteButton({ post }: { post: PostRead }) {
       )}
       {!s.blocked && last && (
         <span className="max-w-72 text-right text-xs text-muted-foreground">
-          {t('ads.promote.lastNo', { note: last.review_note || last.ai_note || '—' })}
+          {t('ads.promote.lastNo', { note: last.review_note || (last.ai_verdict === 'reject' ? last.ai_note : '') || '—' })}
         </span>
       )}
       {open && <PromoteDialog post={post} state={s} onClose={() => setOpen(false)} />}
