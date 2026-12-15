@@ -46,7 +46,10 @@ export function AppLayout() {
   const suggestWaiting = suggest?.maintainer ? suggest.waiting : 0
   const avatarDot = newBadges || suggestWaiting > 0
   // 「学生会」 shows after 排行榜 only for the student council (migration 0034).
-  const onCouncil = !!useCouncil(!!user).data?.role
+  const council = useCouncil(!!user).data
+  const onCouncil = !!council?.role
+  // …with a red dot for the president and vice while home-page ads wait for them (migration 0044).
+  const adsWaiting = council?.ads_waiting ?? 0
   // One list for the desktop bar and the phone row below it.
   // The CAS lead sees a red dot on CAS while club applications wait for them (migration 0036).
   const casMe = useCasMe(!!user).data
@@ -61,7 +64,7 @@ export function AppLayout() {
     { to: '/tools', label: t('nav.tools') },
     { to: '/cas', label: t('nav.cas'), dot: casWaiting > 0 },
     { to: '/leaderboard', label: t('nav.leaderboard') },
-    ...(onCouncil ? [{ to: '/council', label: t('nav.council') }] : []),
+    ...(onCouncil ? [{ to: '/council', label: t('nav.council'), dot: adsWaiting > 0 }] : []),
   ]
   const initials = (user?.user_metadata?.display_name ?? user?.email ?? '?')
     .toString()

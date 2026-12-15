@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Download, Heart, Link2, Pencil, Star, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Download, Heart, Link2, Megaphone, Pencil, Star, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import {
   GUIDE_EVENTS_KEY,
   GUIDE_STARS_KEY,
+  beijingToday,
   deleteGuideEvent,
   guideEventKey,
   starActivity,
@@ -599,9 +600,21 @@ export function GuideEvent() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink council={canEdit} />
-        {editing && dirty && (
-          <span className="text-xs text-amber-600 dark:text-amber-400">{t('tools.guide.unsaved')}</span>
-        )}
+        <div className="flex items-center gap-3">
+          {editing && dirty && (
+            <span className="text-xs text-amber-600 dark:text-amber-400">{t('tools.guide.unsaved')}</span>
+          )}
+          {/* 主页广告位: the council puts an event on everyone's home page (学生会 › 主页广告). */}
+          {canEdit && event.data?.open_to && event.data.open_to >= beijingToday() && (
+            <Link
+              to={`/council?tab=ads&event=${id}`}
+              className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+            >
+              <Megaphone className="size-4" />
+              {t('ads.council.fromGuide')}
+            </Link>
+          )}
+        </div>
       </div>
       <div
         ref={stageRef}

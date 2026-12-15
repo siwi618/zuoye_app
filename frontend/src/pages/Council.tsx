@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { MY_BADGES_KEY } from '@/api/profile'
 import { daysSince } from '@/lib/cas'
 import { CoralWait } from '@/components/CoralWait'
+import { CouncilAdsSection } from '@/components/ads/CouncilAds'
 import {
   COUNCIL_KEY,
   GUIDE_EVENTS_KEY,
@@ -37,8 +38,9 @@ import {
 } from '@/api/guide'
 
 // The page's tabs, like 我的接单's: the events, the starred activities and everyone on the council
-// (?tab=stars / ?tab=members; the events have no parameter).
-const TABS = ['events', 'stars', 'members'] as const
+// (?tab=stars / ?tab=members; the events have no parameter), and the council's home-page ads
+// (?tab=ads, components/ads/CouncilAds.tsx).
+const TABS = ['events', 'ads', 'stars', 'members'] as const
 
 // Everyone on the council, president first, then the vice and the members.
 function roster(c: CouncilStatus): { person: CouncilPerson; role: 'president' | 'vice' | 'member' }[] {
@@ -135,6 +137,12 @@ export function Council() {
               )}
             >
               {t(`council.tabs.${key}`, { count: roster(c).length })}
+              {/* President and vice: ads waiting for them (also the dot on 学生会 in the bar). */}
+              {key === 'ads' && !!c.ads_waiting && (
+                <span className="ml-1.5 rounded-full bg-rose-500 px-1.5 text-xs font-bold text-white">
+                  {c.ads_waiting}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -143,6 +151,7 @@ export function Council() {
       {tab === 'events' && (
         <EventsSection leader={leader} events={events.data} loading={events.isPending} />
       )}
+      {tab === 'ads' && <CouncilAdsSection events={events.data} />}
       {tab === 'stars' && <StarsSection />}
       {tab === 'members' && <MembersSection council={c} />}
     </div>

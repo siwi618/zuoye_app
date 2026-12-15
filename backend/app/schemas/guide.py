@@ -174,6 +174,8 @@ class CouncilStatus(BaseModel):
     # President only: CAS applications waiting for the lead, and since when the oldest.
     cas_waiting: int = 0
     cas_oldest: datetime | None = None
+    # President and vice: council home-page ads waiting for review or hidden by reports.
+    ads_waiting: int = 0
 
 
 class CodeRequest(BaseModel):

@@ -100,6 +100,8 @@ export interface CouncilStatus {
   // President only: CAS applications waiting for the lead, and since when the oldest.
   cas_waiting?: number
   cas_oldest?: string | null
+  // President and vice: council home-page ads waiting for review or hidden by reports.
+  ads_waiting?: number
 }
 
 export const GUIDE_EVENTS_KEY = ['guide-events'] as const

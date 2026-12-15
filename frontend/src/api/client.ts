@@ -8,6 +8,13 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 const KNOWN_ERRORS: Record<string, string> = {
   content_rejected: 'common.contentRejected',
   rate_limited: 'common.rateLimited',
+  ad_not_found: 'ads.err.notFound',
+  ad_event_dates: 'ads.err.eventDates',
+  ad_bad_dates: 'ads.err.badDates',
+  ad_weekly_limit: 'ads.err.weekly',
+  ad_event_taken: 'ads.err.taken',
+  ad_bad_state: 'ads.err.state',
+  ad_not_yours: 'ads.err.notYours',
   poll_closed: 'poll.errClosed',
   poll_already_voted: 'poll.errVoted',
   poll_bad_choice: 'poll.errChoice',

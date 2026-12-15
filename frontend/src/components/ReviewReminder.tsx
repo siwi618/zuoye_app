@@ -32,7 +32,8 @@ export function ReviewReminder() {
 
   // Already on one of them: the rating form is right there.
   const onPendingPage = items.some((r) => pathname === `/requests/${r.id}`)
-  if (dismissed || items.length === 0 || onPendingPage) return null
+  // The home page lists them in 「要你处理的」 instead.
+  if (dismissed || items.length === 0 || onPendingPage || pathname === '/') return null
 
   const dismiss = () => {
     setDismissed(true)

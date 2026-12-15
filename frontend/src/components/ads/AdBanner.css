@@ -1,0 +1,211 @@
+/* 主页广告位 (AdBanner.tsx). 「快切慢停」: switching is quick and loud (≤ 1 s, a stinger per kind);
+   while one is up only one thing moves, slowly (a faint sheen every 7 s, the champion's trophy).
+   Narrow (phone) layout comes from the container, not the window. */
+
+.adb-wrap { container-type: inline-size; }
+
+.adb {
+  --c1: #e63946; --c2: #ffb703; --c3: #f1faee; --base: #1b1f3b;
+  position: relative; height: 188px; border-radius: 22px; overflow: hidden; isolation: isolate;
+  background: var(--base); color: #fff; display: flex; align-items: center;
+  transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+}
+
+/* While up: a faint light crosses every 7 s. */
+.adb::after {
+  content: ''; position: absolute; inset: -20% auto -20% 0; width: 140px; z-index: 4; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent);
+  transform: translateX(-200px) skewX(-22deg); animation: adb-sheen 7s ease-in-out infinite 1.5s;
+}
+@keyframes adb-sheen { 0% { transform: translateX(-200px) skewX(-22deg) } 22%, 100% { transform: translateX(1400px) skewX(-22deg) } }
+
+/* Events: the rays burst out once as one comes in, then stop. */
+.adb-rays {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 18%, rgb(0 0 0 / .55) 45%, transparent 78%);
+  mask-image: linear-gradient(90deg, #000 18%, rgb(0 0 0 / .55) 45%, transparent 78%);
+}
+.adb-ray { position: absolute; top: -20%; left: 120px; height: 140%; opacity: 0;
+  animation: adb-ray 1.5s cubic-bezier(.2, .6, .4, 1) both; }
+@keyframes adb-ray {
+  0% { transform: translateX(0) skewX(-22deg); opacity: 0 }
+  10% { opacity: .9 }
+  100% { transform: translateX(760px) skewX(-22deg); opacity: 0 }
+}
+
+/* The slanted block on the left: a countdown, or the champion's face. */
+.adb-count {
+  position: relative; z-index: 2; flex: none; width: 200px; height: 100%; padding-right: 34px;
+  display: grid; place-content: center; justify-items: center; text-align: center; background: var(--c1);
+  clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%);
+}
+.adb-count::after { content: ''; position: absolute; inset: 0; background: var(--c2);
+  clip-path: polygon(88% 0, 100% 0, 80% 100%, 68% 100%); }
+.adb-count b { display: block; font-size: 68px; font-weight: 900; line-height: .95; letter-spacing: -2px; }
+.adb-count b.word { font-size: 44px; letter-spacing: 0; }
+.adb-count b.word.beat { animation: adb-beat 2.4s ease-in-out infinite; }
+@keyframes adb-beat { 50% { transform: scale(1.04) } }
+.adb-count span { font-size: 13px; font-weight: 700; opacity: .92; }
+.adb-avatar {
+  width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  font-size: 32px; font-weight: 800; color: #1d2127; margin-bottom: 6px;
+  background: linear-gradient(135deg, #fdfdfd, #c9ced6 50%, #f2f4f7 60%, #9aa2ad);
+  box-shadow: 0 0 0 3px #16181d, 0 0 0 5px #dfe3e8, 0 6px 20px rgb(0 0 0 / .45);
+}
+.adb-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.adb-body { position: relative; z-index: 2; flex: 1; min-width: 0; padding: 0 20px 0 18px; }
+.adb-body::before {
+  content: ''; position: absolute; z-index: -1; inset: -60px -10px -60px -40px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--base) 85%, transparent), transparent);
+}
+.adb-tag {
+  display: inline-block; padding: 2px 10px 2px 8px; font-size: 12px; font-weight: 800; letter-spacing: .5px;
+  background: var(--c2); color: var(--base); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top;
+}
+.adb-title {
+  margin: 8px 0 4px; font-size: 30px; font-weight: 900; line-height: 1.15;
+  text-shadow: 0 2px 12px rgb(0 0 0 / .35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.adb-line { margin: 0; font-size: 14px; font-weight: 600; opacity: .92; text-shadow: 0 1px 8px rgb(0 0 0 / .4);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The champion's name is platinum; light runs over it slowly. */
+.adb.champion .adb-title {
+  font-size: 38px; text-shadow: none; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(100deg, #e3e7ec 0%, #ffffff 30%, #b9c0ca 45%, #ffffff 50%, #e3e7ec 70%);
+  background-size: 300% 100%;
+  animation: adb-slide .5s cubic-bezier(.2, .9, .3, 1) .07s both, adb-metal 5s ease-in-out infinite .6s;
+}
+@keyframes adb-metal { 0%, 60% { background-position: 100% 0 } 100% { background-position: 0 0 } }
+
+.adb-side { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 10px;
+  align-items: stretch; padding-right: 34px; }
+.adb-side > * {
+  border: 0; padding: 9px 18px; font-weight: 800; font-size: 14px; text-align: center; white-space: nowrap;
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); transition: transform .15s; cursor: pointer;
+}
+.adb-side > *:hover { transform: translateX(3px); }
+.adb-go { background: #fff; color: var(--base); }
+.adb-like { background: rgb(255 255 255 / .14); color: #fff; }
+.adb-like.on { background: var(--c1); color: var(--base); }
+.adb.champion .adb-like.on { background: #dfe3e8; }
+.adb-like .h { display: inline-block; }
+.adb-like.on .h { animation: adb-pop .4s; }
+@keyframes adb-pop { 40% { transform: scale(1.6) } }
+
+.adb-corner { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; gap: 6px; }
+.adb-corner button {
+  width: 24px; height: 24px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center;
+  background: rgb(0 0 0 / .3); color: #fff; cursor: pointer;
+}
+.adb-corner button:hover { background: rgb(0 0 0 / .55); }
+.adb-corner .flag { opacity: 0; transition: opacity .2s; }
+.adb:hover .adb-corner .flag, .adb-corner .flag:focus-visible { opacity: 1; }
+
+.adb-bars { position: absolute; left: 216px; bottom: 12px; z-index: 3; display: flex; gap: 6px; }
+.adb-bars button { position: relative; width: 34px; height: 5px; padding: 0; border: 0; cursor: pointer;
+  background: rgb(255 255 255 / .25); overflow: hidden; transform: skewX(-22deg); }
+.adb-bars button::after { content: ''; position: absolute; inset: 0; background: #fff; transform-origin: left;
+  transform: scaleX(0); }
+.adb-bars button.done::after { transform: scaleX(1); }
+.adb-bars button.now::after { animation: adb-fill var(--hold, 7s) linear forwards; }
+.adb:hover .adb-bars button.now::after { animation-play-state: paused; }
+@keyframes adb-fill { to { transform: scaleX(1) } }
+
+/* The champion's trophy: a solid of revolution (Trophy3D.tsx), tilted, turning once in 10 s. */
+.adb-trophy { position: relative; z-index: 2; flex: none; width: 150px; height: 100%; display: grid; place-items: center; }
+.adb-trophy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.adb-trophy .glow { position: absolute; width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(207 232 255 / .28), transparent); animation: adb-glow 5s ease-in-out infinite; }
+@keyframes adb-glow { 50% { opacity: .55; transform: scale(.9) } }
+.adb-trophy .fallback { width: 72px; height: 72px; color: #e3e7ec; transform: rotate(-14deg);
+  filter: drop-shadow(0 4px 12px rgb(0 0 0 / .5)); }
+.adb-spark { position: absolute; z-index: 1; width: 10px; height: 10px; pointer-events: none; opacity: 0; background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: adb-twinkle 4s ease-in-out infinite; }
+@keyframes adb-twinkle { 0%, 100% { opacity: 0; transform: scale(.4) } 50% { opacity: .85; transform: scale(1) rotate(45deg) } }
+
+/* ---- switching: one stinger per kind -------------------------------------------------------- */
+.adb-wipe { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.adb-wipe > * { position: absolute; }
+/* events: slanted blocks sweep across */
+.adb-wipe .slant { top: -10%; left: -10%; width: 125%; height: 120%; transform: translateX(-140%) skewX(-22deg);
+  animation: adb-slant .95s cubic-bezier(.75, 0, .25, 1) forwards; }
+@keyframes adb-slant { to { transform: translateX(140%) skewX(-22deg) } }
+/* the champion: platinum bands and a flash, quicker and sharper */
+.adb-wipe .plat { top: -10%; left: 0; height: 120%; transform: translateX(var(--from)) skewX(-28deg);
+  animation: adb-plat .8s cubic-bezier(.8, 0, .2, 1) forwards; }
+.adb-wipe .plat.metal { background: linear-gradient(90deg, #6c727a, #f8f9fa 42%, #c9ccd1 55%, #8e9399); }
+.adb-wipe .plat.flash { background: #fff; box-shadow: 0 0 30px 10px rgb(207 232 255 / .9); }
+@keyframes adb-plat { to { transform: translateX(var(--to)) skewX(-28deg) } }
+/* today's event: rings swell out from the block on the left */
+.adb-wipe .ring { left: 100px; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; transform: scale(0);
+  animation: adb-ring .6s cubic-bezier(.6, 0, .3, 1) forwards; }
+@keyframes adb-ring { to { transform: scale(70) } }
+.adb-wipe.fade { animation: adb-fadeout .35s ease-out forwards; }
+@keyframes adb-fadeout { to { opacity: 0 } }
+/* notices: tiles flip over in a slanted wave */
+.adb-wipe .tile { transform: scale(0); animation: adb-tile .7s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes adb-tile { 0% { transform: scale(0) rotate(-45deg) } 45%, 55% { transform: scale(1.05) rotate(0) } 100% { transform: scale(0) rotate(45deg) } }
+
+/* the new one comes in */
+.adb-count > *, .adb-trophy { animation: adb-up .5s cubic-bezier(.2, .9, .3, 1.2) both; }
+.adb-count > :nth-child(2) { animation-delay: .08s; }
+.adb-body > * { animation: adb-slide .5s cubic-bezier(.2, .9, .3, 1) both; }
+.adb-body > :nth-child(2) { animation-delay: .07s; }
+.adb-body > :nth-child(3) { animation-delay: .14s; }
+.adb-side > * { animation: adb-slide-r .5s cubic-bezier(.2, .9, .3, 1) .12s both; }
+@keyframes adb-up { from { transform: translateY(60px); opacity: 0 } }
+@keyframes adb-slide { from { transform: translateX(-40px); opacity: 0 } }
+@keyframes adb-slide-r { from { transform: translateX(40px); opacity: 0 } }
+
+/* ---- mouse only: every banner tilts a little; only the champion gets the grid of holographic
+   light near the mouse (Ken 12-15: the others' holo looked odd, their tilt stays) ------------- */
+.adb.tilting { transition: transform .1s linear;
+  transform: perspective(1100px) rotateX(calc((.5 - var(--py, .5)) * 6deg)) rotateY(calc((var(--px, .5) - .5) * 6deg)); }
+.adb-holo {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .5s;
+  mix-blend-mode: color-dodge; background-size: 300% 300%;
+  background-image: repeating-linear-gradient(110deg, #ff7eb3 0%, #ffd36e 5%, #7effd0 10%, #7ec8ff 15%, #c58bff 20%, #ff7eb3 25%);
+  background-position: calc(var(--px, .5) * 100%) calc(var(--py, .5) * 100%);
+  mask-image: radial-gradient(circle 110px at calc(var(--px, .5) * 100%) calc(var(--py, .5) * 100%), #000 20%, transparent),
+    repeating-linear-gradient(45deg, #000 0 1.5px, rgb(0 0 0 / .28) 1.5px 13px),
+    repeating-linear-gradient(-45deg, #000 0 1.5px, rgb(0 0 0 / .28) 1.5px 13px);
+  mask-composite: intersect, add;
+}
+.adb-holo::after { content: ''; position: absolute; inset: 0; mix-blend-mode: overlay;
+  background: radial-gradient(circle 90px at calc(var(--px, .5) * 100%) calc(var(--py, .5) * 100%), rgb(255 255 255 / .45), transparent); }
+.adb.champion.tilting .adb-holo { opacity: .6; }
+
+/* ---- narrow (phone) --------------------------------------------------------------------------- */
+@container (max-width: 600px) {
+  .adb { height: 164px; border-radius: 18px; }
+  .adb-count { width: 112px; padding-right: 22px; }
+  .adb-count b { font-size: 42px; }
+  .adb-count b.word { font-size: 26px; }
+  .adb-count span { font-size: 11px; }
+  .adb-avatar { width: 54px; height: 54px; font-size: 19px; }
+  .adb-body { padding: 0 30px 40px 10px; }
+  .adb-title { font-size: 19px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .adb.champion .adb-title { font-size: 26px; }
+  .adb-line { font-size: 12px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .adb-tag { font-size: 11px; }
+  .adb-side { position: absolute; right: 12px; bottom: 12px; flex-direction: row; padding: 0; gap: 6px; }
+  .adb-side > * { padding: 6px 12px; font-size: 12px; }
+  .adb-side .adb-like.hide-small { display: none; }
+  .adb-bars { left: 126px; bottom: 10px; }
+  .adb-bars button { width: 20px; height: 4px; }
+  .adb-ray { left: 60px; }
+  .adb-trophy { position: absolute; right: 2px; top: 34px; width: 76px; height: 92px; }
+  .adb-trophy .glow { width: 90px; height: 90px; }
+  .adb.champion .adb-body { padding-right: 76px; }
+  .adb-wipe .ring { left: 56px; }
+  .adb-corner .flag { opacity: 1; }
+}
+
+/* ---- reduced motion: no stingers, no sheen, nothing turning ----------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .adb-ray, .adb::after, .adb-spark, .adb-wipe { display: none; }
+  .adb *, .adb-trophy .glow { animation: none !important; }
+}

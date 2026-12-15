@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.ratelimit import NetworkLimitMiddleware
 from app.routers import (
+    ads,
     booking,
     cas,
     connect,
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health.router)
+    app.include_router(ads.router)
     app.include_router(me.router)
     app.include_router(requests.router)
     app.include_router(feedback.router)

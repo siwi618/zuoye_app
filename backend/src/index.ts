@@ -147,6 +147,44 @@ async function runCasReminder(env: Env): Promise<void> {
   else console.log('cas reminder sent, waiting', r.waiting)
 }
 
+/**
+ * Email the president and vice when a home-page ad has waited a day for review, or 3 reports hid
+ * one (migration 0044). Each ad is emailed about once: the database marks it as it answers.
+ */
+async function runAdReminders(env: Env): Promise<void> {
+  if (!env.RESEND_API_KEY) return
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/home_ads_take_reminders`, {
+    method: 'POST',
+    headers: { ...serviceHeaders(env), 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  if (!res.ok) {
+    console.error('ad reminders failed', res.status, await res.text())
+    return
+  }
+  const rows = (await res.json()) as { email: string; display_name: string; waiting: number }[]
+  const link = 'https://studycoral.com/council?tab=ads'
+  for (const r of rows) {
+    const ads = r.waiting === 1 ? '1 home-page ad needs' : `${r.waiting} home-page ads need`
+    const subject = `Coral Study: ${ads} your review`
+    const text =
+      `Hi ${r.display_name},\n\n${ads} your review on Coral Study (waiting a day, or hidden ` +
+      `after 3 reports). Nothing goes up until you or the vice president look.\n\nReview: ${link}`
+    const html =
+      `<p>Hi ${escapeHtml(r.display_name)},</p>` +
+      `<p><b>${ads}</b> your review on Coral Study (waiting a day, or hidden after 3 reports). ` +
+      `Nothing goes up until you or the vice president look.</p>` +
+      `<p><a href="${link}">Review them in Student council › Home-page ads</a></p>`
+    const sent = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'Coral Study <noreply@studycoral.com>', to: [r.email], subject, text, html }),
+    })
+    if (!sent.ok) console.error('ad reminder email failed', sent.status, await sent.text())
+  }
+  if (rows.length) console.log('ad reminders sent', rows.length)
+}
+
 // English names of the rooms, as on the site.
 const ROOM_NAMES: Record<string, string> = {
   large: 'Big Meeting Room',
@@ -356,7 +394,12 @@ export default {
     }
     else {
       ctx.waitUntil(
-        Promise.all([runModerationSweep(env), runCrownUpdate(env), runBookingReminders(env)]),
+        Promise.all([
+          runModerationSweep(env),
+          runCrownUpdate(env),
+          runBookingReminders(env),
+          runAdReminders(env),
+        ]),
       )
     }
   },

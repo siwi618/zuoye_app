@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,23 +14,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { acceptRequest, listRequests, type RequestRead } from '@/api/requests'
+import { ago } from '@/lib/time'
 
 const WAITING_LIMIT = 10
 
-// When something happened, in words: 「12 分钟前」, 「3 hours ago」, 「昨天」.
-function ago(iso: string, lng: string): string {
-  const seconds = (Date.parse(iso) - Date.now()) / 1000
-  const abs = Math.abs(seconds)
-  const rtf = new Intl.RelativeTimeFormat(lng, { numeric: 'auto' })
-  if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute')
-  if (abs < 86400) return rtf.format(Math.round(seconds / 3600), 'hour')
-  return rtf.format(Math.round(seconds / 86400), 'day')
-}
-
-// 请求广场 › 全部: a row across the top of the newest requests nobody has taken yet (not the
-// caller's own), each with 接单 right on it. Hidden when there are none, or while searching (the
-// grid below then shows open requests too).
-export function WaitingStrip() {
+// 请求广场 › 全部 and the home page: a row across the top of the newest requests nobody has taken
+// yet (not the caller's own), each with 接单 right on it. Hidden when there are none (unless
+// `whenEmpty` says what to show instead), or while searching (the grid below then shows open
+// requests too).
+export function WaitingStrip({ whenEmpty }: { whenEmpty?: ReactNode } = {}) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -54,7 +46,7 @@ export function WaitingStrip() {
   })
 
   const rows = query.data ?? []
-  if (rows.length === 0) return null
+  if (rows.length === 0) return query.isSuccess && whenEmpty ? <>{whenEmpty}</> : null
   const lng = i18n.language.startsWith('zh') ? 'zh-CN' : 'en'
 
   return (
