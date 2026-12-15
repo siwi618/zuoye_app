@@ -82,6 +82,38 @@ document.addEventListener('keydown', (e) => {
 // one in the middle as it is swiped. The card beside it says what the book is; the one under that, how
 // far you have got in it and what is still left. Tapping the picked book again opens it.
 let SEL = null, SEL_T = 0, FILTER = 'all', QUERY = ''
+
+// 催更 on the books still being written: once per person per book, and everyone sees how many are
+// waiting for each. In Coral Study they are kept in the account: the page asks the site and passes
+// the answer in (live). Opened on its own, there are only your own, kept in this browser (SAVE.wants,
+// which were called 想看 before; the page moves them into the account the first time).
+const WANTS = { live: false, counts: {}, mine: [], prev: null, msg: '', msgFor: null }
+const myWants = () => (WANTS.live ? WANTS.mine : SAVE.wants)
+const wanted = (id) => myWants().includes(id)
+const wantN = (id) => WANTS.counts[id] || 0
+function toggleWant(id) {
+  const on = !wanted(id)
+  if (WANTS.live) {
+    // Shown at once; the page's answer then sets it right, or puts it back if it didn't go through.
+    WANTS.prev = { counts: WANTS.counts, mine: WANTS.mine }
+    WANTS.mine = on ? [...WANTS.mine, id] : WANTS.mine.filter((x) => x !== id)
+    WANTS.counts = { ...WANTS.counts, [id]: Math.max(0, wantN(id) + (on ? 1 : -1)) }
+  } else {
+    SAVE.wants = on ? [...SAVE.wants, id] : SAVE.wants.filter((x) => x !== id); save()
+  }
+  WANTS.msg = ''; WANTS.msgFor = id
+  if (EMBED) parent.postMessage({ rootreef: 'want', id, on }, location.origin)
+  wantsChanged()
+}
+function wantsChanged() {
+  if (VIEW !== 'home') return
+  document.querySelectorAll('.bk .heat').forEach((h) => {
+    const n = wantN(BOOKS[+h.closest('.bk').dataset.i].id)
+    h.textContent = '🔥' + n; h.hidden = !n
+  })
+  if (SEL != null) { $('#bcard').dataset.i = ''; pickBook(SEL) }
+  mark()
+}
 const svgE = (k) => `<svg viewBox="0 0 40 40" aria-hidden="true">${EMBLEM[k] || ''}</svg>`
 const bcover = (b) => `<div class="bcover" style="--c:${b.c}"><div class="ct">${b.t}</div>${svgE(b.e)}<div class="ca">${b.by}</div>${TALES[b.id] ? '' : '<div class="rib">制作中</div>'}</div>`
 const coarse = () => matchMedia('(pointer: coarse)').matches
@@ -96,7 +128,7 @@ function home(arrive) { // arrive: just after the opening, the bookcase comes up
   drawNav(); drawDictBtn(); document.title = '词根礁'
   $('#game').innerHTML = `<section class="home${arrive ? ' arrive' : ''}">
     <div class="hbar"><span class="hhint">挑一本书。越往上越难。</span>${SAVE.introSeen ? '<button class="hchip" id="replay">▶ 重看开头</button>' : ''}
-      <span class="hchips">${[['all', '全部'], ['reading', '在读'], ['want', '想看']].map(([k, t]) => `<button class="hchip${FILTER === k ? ' on' : ''}" data-f="${k}">${t}</button>`).join('')}</span>
+      <span class="hchips">${[['all', '全部'], ['reading', '在读'], ['want', '催更榜']].map(([k, t]) => `<button class="hchip${FILTER === k ? ' on' : ''}" data-f="${k}">${t}</button>`).join('')}</span>
       <label class="hfind"><span aria-hidden="true">🔍</span><input id="q" placeholder="按词根找书，比如 port" autocomplete="off"></label></div>
     <div class="hmain">
       <div class="case" id="case"><div class="chero">${HERO}</div></div>
@@ -115,7 +147,7 @@ function home(arrive) { // arrive: just after the opening, the bookcase comes up
       n.dataset.i = i
       n.style.cssText = `--c:${b.c};--w:${b.w}px;--h:${b.h}px`
       n.setAttribute('aria-label', b.t + (ok ? '' : '（制作中）'))
-      n.innerHTML = `<span class="sp">${svgE(b.e)}<span class="t${b.t.length > 6 ? ' long2' : b.t.length > 5 ? ' long' : ''}">${b.t}</span>${ok ? `<span class="d">${LEVELS[lv][1]}</span>` : '<span class="soon">制作中</span>'}</span><span class="cv">${bcover(b)}</span>`
+      n.innerHTML = `<span class="sp">${svgE(b.e)}<span class="t${b.t.length > 6 ? ' long2' : b.t.length > 5 ? ' long' : ''}">${b.t}</span>${ok ? `<span class="d">${LEVELS[lv][1]}</span>` : '<span class="soon">制作中</span>'}</span>${ok ? '' : `<span class="heat"${wantN(b.id) ? '' : ' hidden'}>🔥${wantN(b.id)}</span>`}<span class="cv">${bcover(b)}</span>`
       // A tap that picks a book only picks it; opening takes a second tap on the book already out.
       n.onclick = () => (SEL === i && ok && Date.now() - SEL_T > 450 ? contents(b.id, true) : pickBook(i))
       n.onpointerenter = (e) => { if (e.pointerType === 'mouse') pickBook(i) }
@@ -146,6 +178,7 @@ function home(arrive) { // arrive: just after the opening, the bookcase comes up
   }, { passive: false })
   document.querySelectorAll('.hchip').forEach((c) => (c.onclick = () => {
     FILTER = c.dataset.f; document.querySelectorAll('.hchip').forEach((x) => x.classList.toggle('on', x === c)); mark()
+    if (SEL != null) side(BOOKS[SEL])
   }))
   if ($('#replay')) $('#replay').onclick = () => book(SHELF_INTRO, () => home(true), SHELF_HEAD)
   const q = $('#q'); q.value = QUERY
@@ -192,10 +225,11 @@ function matches(b) {
   return words.some((w) => w === QUERY || (QUERY.length >= 3 && w.startsWith(QUERY)))
 }
 // Filters and the search only dim the books that don't match, so the shelves keep their shape.
+// 催更榜 keeps the books still being written, and ranks them beside the shelves.
 function mark() {
   document.querySelectorAll('.bk').forEach((n) => {
     const b = BOOKS[+n.dataset.i]
-    const keep = FILTER === 'all' || (FILTER === 'reading' && SAVE.books[b.id]?.started) || (FILTER === 'want' && SAVE.wants.includes(b.id))
+    const keep = FILTER === 'all' || (FILTER === 'reading' && SAVE.books[b.id]?.started) || (FILTER === 'want' && !TALES[b.id])
     const hit = matches(b)
     n.classList.toggle('dim', !keep || (!!QUERY && !hit))
     n.classList.toggle('match', hit && keep)
@@ -206,7 +240,7 @@ function pickBook(i) {
   if (VIEW !== 'home' || (SEL === i && $('#bcard').dataset.i == i)) return
   SEL = i; SEL_T = Date.now()
   document.querySelectorAll('.bk').forEach((n) => n.classList.toggle('on', +n.dataset.i === i))
-  const b = BOOKS[i], L = LEVELS[b.lv], T = TALES[b.id], s = SAVE.books[b.id], want = SAVE.wants.includes(b.id)
+  const b = BOOKS[i], L = LEVELS[b.lv], T = TALES[b.id], s = SAVE.books[b.id], want = wanted(b.id), n = wantN(b.id)
   const card = $('#bcard'); card.dataset.i = i
   const go = !s?.started ? '翻开 →' : s.done.length >= T.levels.length ? '再翻开看看 →' : '接着读 →'
   card.innerHTML = `<div class="bbig">${bcover(b)}</div><div>
@@ -215,14 +249,26 @@ function pickBook(i) {
     <p>${b.p}</p>
     <div class="roots">${T ? '会学到：' : '会学到（暂定）：'}<b>${b.r}</b></div>
     ${T ? `<button class="bgo" id="bgo">${go}</button>`
-        : `<button class="bgo" disabled>还在写</button><button class="want${want ? ' on' : ''}" id="want">${want ? '♥ 想看这本' : '♡ 想看这本'}</button>`}
+        : `<button class="bgo urge${want ? ' on' : ''}" id="want" aria-pressed="${want}"${want ? ' title="再点一下取消"' : ''}>${want ? '🔥 已催更' : '🔥 催更'}</button>
+          ${WANTS.live ? `<div class="wantn">${n ? `已有 <b>${n}</b> 人在催${want ? '（算上你）' : ''}` : '还没人催，来当第一个'}</div>` : ''}
+          ${WANTS.msg && WANTS.msgFor === b.id ? `<div class="wantn err">${WANTS.msg}</div>` : ''}`}
   </div>`
   if (T) $('#bgo').onclick = () => contents(b.id, true)
-  else $('#want').onclick = () => {
-    SAVE.wants = want ? SAVE.wants.filter((x) => x !== b.id) : [...SAVE.wants, b.id]; save()
-    card.dataset.i = ''; pickBook(i); mark()
-  }
-  drawProg(b)
+  else $('#want').onclick = () => toggleWant(b.id)
+  side(b)
+}
+const side = (b) => (FILTER === 'want' ? drawRank() : drawProg(b))
+
+// 催更榜: the books still being written, the most urged first.
+function drawRank() {
+  const list = BOOKS.map((b, i) => [b, i]).filter(([b]) => !TALES[b.id])
+    .sort(([a, i], [b, j]) => wantN(b.id) - wantN(a.id) || i - j)
+  const box = $('#pcard')
+  box.innerHTML = `<h3>🔥 催更榜</h3><ol class="rank">${list.map(([b, i], k) => `<li><button data-i="${i}" class="${SEL === i ? 'on' : ''}">
+      <span class="rk">${k + 1}</span><span class="rt">${b.t}${wanted(b.id) ? '<i>已催</i>' : ''}</span><span class="tag ${LEVELS[b.lv][2]}">${LEVELS[b.lv][0]}</span>
+      <span class="rn${wantN(b.id) ? '' : ' zero'}">${!WANTS.live ? '' : wantN(b.id) ? `🔥 ${wantN(b.id)}` : '—'}</span></button></li>`).join('')}</ol>
+    <p class="plab">${WANTS.live ? '催的人越多，越先写。点一本看看，再点「🔥 催更」。' : '单独打开时看不到大家的催更，只记在这台设备上。'}</p>`
+  box.querySelectorAll('.rank button').forEach((x) => { x.onclick = () => pickBook(+x.dataset.i) })
 }
 
 // What a book holds and how much of it has been found: levels, dictionary holes, hidden words, and
@@ -240,7 +286,7 @@ function drawProg(b) {
   if (!TALES[b.id]) {
     box.innerHTML = `<h3>🧭 这本的探索</h3>
       <p class="pnone">还没写好，翻不开。<br>写好后大约有 <b>8 关</b>、<b>5 个词典洞</b>，还有一群藏在故事里的词。</p>
-      <p class="plab">想先玩它？点上面的「♡ 想看这本」。</p>`
+      <p class="plab">想先玩它？点上面的「🔥 催更」，催的人越多越先写。</p>`
     return
   }
   const { T, s, n, words, found, tameAt } = stats(b.id)
@@ -883,6 +929,23 @@ function finish() {
 // Embedded in Coral Study (/tools/rootreef): tell the page how tall the game is, so the frame grows
 // and shrinks with it and there is only ever one scrollbar.
 if (EMBED) {
+  // 催更 from the account, passed in by the page (see WANTS). err: the last press didn't go through.
+  // moved: the 想看 kept in this browser are in the account now.
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== parent || e.data?.rootreef !== 'wants') return
+    const m = e.data
+    if (m.err) {
+      if (!WANTS.live) return
+      if (WANTS.prev) Object.assign(WANTS, WANTS.prev)
+      WANTS.msg = '没催上，网络好像不太好，再点一次试试。'
+    } else {
+      Object.assign(WANTS, { live: true, counts: m.counts || {}, mine: m.mine || [] })
+      if (m.moved && SAVE.wants.length) { SAVE.wants = []; save() }
+    }
+    WANTS.prev = null
+    wantsChanged()
+  })
+  parent.postMessage({ rootreef: 'ready', wants: SAVE.wants }, location.origin)
   document.documentElement.classList.add('embed')
   const wrap = $('.wrap')
   const tell = () => parent.postMessage({ rootreef: 'height', h: Math.ceil(wrap.getBoundingClientRect().height) }, location.origin)

@@ -17,6 +17,7 @@ from app.routers import (
     media,
     moderation,
     requests,
+    rootreef,
     suggestions,
 )
 
@@ -55,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(moderation.router)
     app.include_router(moderation.internal_router)
     app.include_router(connect.router)
+    app.include_router(rootreef.router)
 
     return app
 
