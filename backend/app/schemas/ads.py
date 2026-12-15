@@ -96,8 +96,26 @@ class AdManaged(BaseModel):
     live: bool = False  # approved and on the home page today
 
 
+class SystemAdRead(BaseModel):
+    """One of the site's own ads (the month's champion, a new-feature notice), as the council sees
+    it: no review, shown for its dates."""
+
+    id: str
+    kind: Literal["champion", "notice"]
+    title: str  # a notice's title, or the champion's name
+    line: str
+    palette: Palette
+    show_from: date
+    show_to: date
+    state: Literal["upcoming", "live", "ended"]
+    seen: int = 0
+    dismissed: int = 0
+    cheers: int = 0
+
+
 class CouncilAds(BaseModel):
     ads: list[AdManaged]
+    system: list[SystemAdRead] = []  # the site's own ads, up now or within the last 30 days
     can_review: bool  # president or vice
     trusted: bool  # the caller's next ad goes up without review
     week_left: int  # ads the caller may still post this week

@@ -50,8 +50,24 @@ export interface AdManaged {
   live: boolean
 }
 
+// The site's own ads (the month's champion, new-feature notices): no review, up for their dates.
+export interface SystemAdRead {
+  id: string
+  kind: 'champion' | 'notice'
+  title: string
+  line: string
+  palette: Palette
+  show_from: string
+  show_to: string
+  state: 'upcoming' | 'live' | 'ended'
+  seen: number
+  dismissed: number
+  cheers: number
+}
+
 export interface CouncilAds {
   ads: AdManaged[]
+  system?: SystemAdRead[] // missing from older backends
   can_review: boolean
   trusted: boolean
   week_left: number

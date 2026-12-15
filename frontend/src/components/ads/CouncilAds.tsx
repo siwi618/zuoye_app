@@ -17,6 +17,7 @@ import {
   type AdManaged,
   type AdStatus,
   type HomeAd,
+  type SystemAdRead,
 } from '@/api/ads'
 import { COUNCIL_KEY, beijingToday, type GuideEventSummary } from '@/api/guide'
 import { PALETTES, POST_PALETTES } from '@/lib/adPalettes'
@@ -74,6 +75,17 @@ export function CouncilAdsSection({ events }: { events: GuideEventSummary[] | un
           </h2>
           {waiting.map((a) => (
             <AdRow key={a.id} ad={a} canReview={data!.can_review} />
+          ))}
+        </section>
+      )}
+      {!!data!.system?.length && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">{t('ads.council.system')}</h2>
+            <p className="text-xs text-muted-foreground">{t('ads.council.systemHint')}</p>
+          </div>
+          {data!.system.map((a) => (
+            <SystemRow key={a.id} ad={a} />
           ))}
         </section>
       )}
@@ -280,6 +292,46 @@ function PostForm({
         </div>
       )}
     </section>
+  )
+}
+
+function SystemRow({ ad }: { ad: SystemAdRead }) {
+  const { t } = useTranslation()
+  const p = PALETTES[ad.palette]
+  const style = {
+    live: STATUS_STYLE.approved,
+    upcoming: STATUS_STYLE.pending,
+    ended: STATUS_STYLE.withdrawn,
+  }[ad.state]
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card p-4">
+      <span
+        className="mt-1 h-10 w-3 shrink-0 rounded-sm"
+        style={{ background: `linear-gradient(${p.c1} 0 50%, ${p.c2} 50% 65%, ${p.base} 65%)` }}
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">
+            {ad.kind === 'champion' ? t('ads.council.championAd', { name: ad.title }) : ad.title}
+          </span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+            {t(`ads.council.kind.${ad.kind}`)}
+          </span>
+          <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', style)}>
+            {t(`ads.council.state.${ad.state}`)}
+          </span>
+        </div>
+        {ad.line && <p className="text-sm">{ad.line}</p>}
+        <p className="text-xs text-muted-foreground">
+          {t('ads.council.systemMeta', { from: ad.show_from, to: ad.show_to })}
+          {` · ${t(ad.kind === 'champion' ? 'ads.council.statsChampion' : 'ads.council.statsNotice', {
+            seen: ad.seen,
+            dismissed: ad.dismissed,
+            cheers: ad.cheers,
+          })}`}
+        </p>
+      </div>
+    </div>
   )
 }
 

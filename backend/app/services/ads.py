@@ -8,8 +8,9 @@ The rules (Ken, 2026-12-15), so the slot runs itself:
   goes up by itself;
 - an event's ad shows from at most 14 days before its first day until its last day; at most 2 a
   week per person;
-- the home page shows at most 5 (Ken 12-15; was 3): today's events first, then the champion, the coming events (the
-  nearest first), then notices; at most 2 from the council at once (1 per club once clubs post);
+- the home page shows at most 5 (Ken 12-15; was 3): today's events first, then the champion,
+  the coming events (the nearest first), then notices; at most 2 from the council at once (1 per
+  club once clubs post);
 - an ad at least 30 people saw and more than half of them closed (✕) goes to the back;
 - 3 reports hide an ad until the president or vice looks.
 """
@@ -27,6 +28,7 @@ from app.schemas.ads import (
     CheerState,
     CouncilAds,
     HomeAd,
+    SystemAdRead,
 )
 from app.services.guide import COUNCIL_REQUIRED, council_role, people
 from app.services.moderation import ensure_allowed
@@ -384,10 +386,53 @@ def council_ads(user_id: str) -> CouncilAds:
     rows.sort(key=lambda r: waiting.get(r["status"], 2))
     return CouncilAds(
         ads=_managed(rows, user_id, leader),
+        system=_system_ads(),
         can_review=leader,
         trusted=_trusted(user_id),
         week_left=max(0, WEEKLY - _posted_this_week(user_id)),
     )
+
+
+def _system_ads() -> list[SystemAdRead]:
+    """The site's own ads up now, coming, or ended within the last 30 days: up now first, then
+    coming, then ended, the newest first in each."""
+    today = _today()
+    rows = (
+        get_supabase().table(_ADS).select("*").eq("org", "system")
+        .in_("status", ["approved", "removed"])
+        .gte("show_to", (today - timedelta(days=30)).isoformat())
+        .execute().data
+        or []
+    )
+    ids = [r["id"] for r in rows]
+    seen = _counts(_SEEN, ids)
+    cheers = _counts(_CHEERS, ids)
+    champions = _champions([r["champion_month"] for r in rows if r.get("champion_month")])
+    out = []
+    for r in rows:
+        lo, hi = date.fromisoformat(r["show_from"]), date.fromisoformat(r["show_to"])
+        champ = champions.get(r.get("champion_month") or "")
+        over = today > hi or r["status"] != "approved"
+        state = "upcoming" if today < lo else "ended" if over else "live"
+        out.append(
+            SystemAdRead(
+                id=r["id"],
+                kind=r["kind"],
+                title=champ.display_name if champ else r["title"],
+                line=r["line"],
+                palette=r["palette"],
+                show_from=lo,
+                show_to=hi,
+                state=state,
+                seen=sum(1 for s in seen if s["ad_id"] == r["id"]),
+                dismissed=sum(1 for s in seen if s["ad_id"] == r["id"] and s["dismissed_at"]),
+                cheers=sum(1 for c in cheers if c["ad_id"] == r["id"]),
+            )
+        )
+    rank = {"live": 0, "upcoming": 1, "ended": 2}
+    out.sort(key=lambda a: a.show_from, reverse=True)
+    out.sort(key=lambda a: rank[a.state])
+    return out
 
 
 def create(user_id: str, payload: AdCreate) -> AdManaged:
