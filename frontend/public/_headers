@@ -10,3 +10,9 @@
 # browsers may keep these for a year without asking again.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The games are plain files whose names don't change: browsers must ask each time whether they
+# still have the latest (a quick "not modified" when nothing changed), so an update reaches everyone
+# at once instead of mixing new and old files for hours.
+/games/*
+  Cache-Control: no-cache
