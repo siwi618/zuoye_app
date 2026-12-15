@@ -1,6 +1,8 @@
 'use strict'
-/* Root Reef engine. A tale file (tale-*.js) defines TALE: its levels, the meaning of every piece,
-   and the dictionary page that tamed monsters fill in. Nothing here knows about any one story.
+/* Root Reef engine. The home page is a bookcase (shelf.js lists the books); a book that can be played
+   has a tale file (tale-*.js) that puts itself in TALES: its levels, the meaning of every piece, and
+   the dictionary page that tamed monsters fill in. Nothing here knows about any one story. Opening a
+   book shows its contents; TALE is the book open (or last opened), S its saved progress.
 
    A level is a list of segments, played in order:
      { scene: [steps] }                                 a cutscene, tap to advance, skippable
@@ -9,7 +11,8 @@
      { chase: { id, spots: [[x, y], ...], hits, ms }, goal, win: [steps] }
                                                         a chase: the monster darts between spots, faster
                                                         after each hit; tap it `hits` times. It cannot be lost.
-   TALE.intro plays as a picture book before level 1; TALE.outro after the last level's reveal.
+   SHELF_INTRO (shelf.js) plays as a picture book on the first visit, before the bookcase; TALE.intro
+   the first time a book is opened, before its first level; TALE.outro after its last level.
    Steps:
      { say: [who, text, 'below'?] }  speech bubble over (or under) an item       { think: [who, text] }  thought cloud
      { pic: [who, emoji] }  picture bubble (no words)         { narr: text }          narration, centre of the stage
@@ -19,10 +22,24 @@
    Ops: { bg }, { fx: rain | dry | flash | fog | clear | whirl | still }, { add: item },
         { id, x, y, s, e, label, z, dur, hide, show, on: 'classes', off: 'classes' } */
 
-const KEY = 'rootreef.v3'
-const S = { started: false, lv: 0, done: [], found: {}, dict: [] }
-try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}) } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch {} }
+// Saved progress, per book. The first version (one book, key rootreef.v3) kept a single record; it
+// becomes 海的女儿's record the first time this version runs, and the old key is left alone. Whoever
+// saw that version's opening has seen the bookcase's too: it was the same story.
+const KEY = 'rootreef.v4', OLD_KEY = 'rootreef.v3'
+const blank = () => ({ started: false, lv: 0, done: [], found: {}, dict: [], introSeen: false })
+const SAVE = { introSeen: false, books: {}, wants: [], last: null }
+try {
+  const now = JSON.parse(localStorage.getItem(KEY))
+  if (now) Object.assign(SAVE, now)
+  else {
+    const old = JSON.parse(localStorage.getItem(OLD_KEY))
+    if (old) { SAVE.books.mermaid = { ...blank(), ...old }; SAVE.introSeen = !!old.introSeen; SAVE.last = 'mermaid' }
+  }
+} catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)) } catch {} }
+let TALE = null, BK = null, S = null
+function useBook(id) { BK = id; TALE = TALES[id]; S = SAVE.books[id] ||= blank() }
+let VIEW = 'home' // home (the bookcase) · toc (a book's contents) · play (a level or a book's picture book) · intro (the bookcase's)
 
 const $ = (s, r = document) => r.querySelector(s)
 const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n }
@@ -59,41 +76,243 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
-// ---------- Cover ----------
-function cover() {
-  release(); R = null; stopBook()
-  drawLvls(); drawDictBtn()
-  const g = $('#game'); g.innerHTML = ''
-  const c = el('div', 'cover')
-  c.innerHTML = `<div class="cover-hero">${HERO}</div><h2>${TALE.series}</h2><p>${TALE.author}《${TALE.title}》</p>`
-  const row = el('div', 'row center')
-  const go = el('button', 'btn', S.started ? `继续第 ${S.lv + 1} 关` : '翻开这本书 →')
-  go.onclick = () => {
-    S.started = true; save()
-    if (S.introSeen) start(S.lv); else book(TALE.intro, () => start(S.lv))
+// ---------- Home: the bookcase ----------
+// Three shelves, hard at the top. With a mouse, the book under it comes out and turns its cover to you;
+// on a phone, the book under a finger run along a shelf, or on a shelf too full to show at once, the
+// one in the middle as it is swiped. The card beside it says what the book is; the one under that, how
+// far you have got in it and what is still left. Tapping the picked book again opens it.
+let SEL = null, SEL_T = 0, FILTER = 'all', QUERY = ''
+const svgE = (k) => `<svg viewBox="0 0 40 40" aria-hidden="true">${EMBLEM[k] || ''}</svg>`
+const bcover = (b) => `<div class="bcover" style="--c:${b.c}"><div class="ct">${b.t}</div>${svgE(b.e)}<div class="ca">${b.by}</div>${TALES[b.id] ? '' : '<div class="rib">制作中</div>'}</div>`
+const coarse = () => matchMedia('(pointer: coarse)').matches
+
+function toTop() { // a new view starts at the top of the game
+  if (EMBED) parent.postMessage({ rootreef: 'top' }, location.origin)
+  else if (scrollY > $('.wrap').offsetTop) scrollTo({ top: 0 })
+}
+
+function home(arrive) { // arrive: just after the opening, the bookcase comes up to meet you
+  release(); R = null; stopBook(); VIEW = 'home'
+  drawNav(); drawDictBtn(); document.title = '词根礁'
+  $('#game').innerHTML = `<section class="home${arrive ? ' arrive' : ''}">
+    <div class="hbar"><span class="hhint">挑一本书。越往上越难。</span>${SAVE.introSeen ? '<button class="hchip" id="replay">▶ 重看开头</button>' : ''}
+      <span class="hchips">${[['all', '全部'], ['reading', '在读'], ['want', '想看']].map(([k, t]) => `<button class="hchip${FILTER === k ? ' on' : ''}" data-f="${k}">${t}</button>`).join('')}</span>
+      <label class="hfind"><span aria-hidden="true">🔍</span><input id="q" placeholder="按词根找书，比如 port" autocomplete="off"></label></div>
+    <div class="hmain">
+      <div class="case" id="case"><div class="chero">${HERO}</div></div>
+      <div class="side"><div class="bcard" id="bcard"></div><div class="pcard" id="pcard"></div></div>
+    </div></section>`
+  const box = $('#case')
+  for (const lv of [3, 2, 1]) {
+    const n = BOOKS.filter((b) => b.lv === lv).length
+    const sh = el('div', 'shelf')
+    sh.innerHTML = `<div class="plaque">${LEVELS[lv][0]}<i>${LEVELS[lv][1]}</i></div><div class="srow"></div>${SHELF_DECO[lv] || ''}<button class="snav l" aria-label="往左看">‹</button><button class="snav r" aria-label="往右看">›</button>`
+    const row = sh.querySelector('.srow')
+    BOOKS.forEach((b, i) => {
+      if (b.lv !== lv) return
+      const ok = !!TALES[b.id]
+      const n = el('button', 'bk' + (ok ? '' : ' soon'))
+      n.dataset.i = i
+      n.style.cssText = `--c:${b.c};--w:${b.w}px;--h:${b.h}px`
+      n.setAttribute('aria-label', b.t + (ok ? '' : '（制作中）'))
+      n.innerHTML = `<span class="sp">${svgE(b.e)}<span class="t${b.t.length > 6 ? ' long2' : b.t.length > 5 ? ' long' : ''}">${b.t}</span>${ok ? `<span class="d">${LEVELS[lv][1]}</span>` : '<span class="soon">制作中</span>'}</span><span class="cv">${bcover(b)}</span>`
+      // A tap that picks a book only picks it; opening takes a second tap on the book already out.
+      n.onclick = () => (SEL === i && ok && Date.now() - SEL_T > 450 ? contents(b.id, true) : pickBook(i))
+      n.onpointerenter = (e) => { if (e.pointerType === 'mouse') pickBook(i) }
+      row.append(n)
+    })
+    sh.querySelector('.snav.l').onclick = () => row.scrollBy({ left: -220, behavior: 'smooth' })
+    sh.querySelector('.snav.r').onclick = () => row.scrollBy({ left: 220, behavior: 'smooth' })
+    row.addEventListener('scroll', () => centrePick(row), { passive: true })
+    box.append(sh)
   }
-  row.append(go)
-  if (S.introSeen) {
-    const again = el('button', 'btn soft', '重看开头')
-    again.onclick = () => book(TALE.intro, cover)
-    row.append(again)
+  requestAnimationFrame(() => box.querySelectorAll('.shelf').forEach((sh) => {
+    const row = sh.querySelector('.srow'), sc = row.scrollWidth > row.clientWidth + 2
+    sh.classList.toggle('scroll', sc); row.classList.toggle('scroll', sc)
+  }))
+  // A finger run along a shelf that fits: whichever book is under it comes out. Touch events keep
+  // coming even after the browser takes a gesture over; a sideways run also stops the page scrolling.
+  let t0 = null
+  const pickAt = (x, y) => { const bk = document.elementFromPoint(x, y)?.closest('.bk'); if (bk) pickBook(+bk.dataset.i) }
+  box.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY }
+    if (!e.target.closest('.srow.scroll')) pickAt(t.clientX, t.clientY)
+  }, { passive: true })
+  box.addEventListener('touchmove', (e) => {
+    if (e.target.closest('.srow.scroll')) return // that shelf scrolls; the middle book is picked as it goes
+    const t = e.touches[0]
+    if (t0 && Math.abs(t.clientX - t0.x) > Math.abs(t.clientY - t0.y) && e.cancelable) e.preventDefault()
+    pickAt(t.clientX, t.clientY)
+  }, { passive: false })
+  document.querySelectorAll('.hchip').forEach((c) => (c.onclick = () => {
+    FILTER = c.dataset.f; document.querySelectorAll('.hchip').forEach((x) => x.classList.toggle('on', x === c)); mark()
+  }))
+  if ($('#replay')) $('#replay').onclick = () => book(SHELF_INTRO, () => home(true), SHELF_HEAD)
+  const q = $('#q'); q.value = QUERY
+  q.oninput = () => {
+    QUERY = q.value.trim().toLowerCase().replace(/^-+|-+$/g, '')
+    mark()
+    const first = BOOKS.findIndex((b) => matches(b))
+    if (first >= 0) { pickBook(first); showBook(first) }
   }
-  if (TALE.outro && S.done.length >= TALE.levels.length) {
-    const end = el('button', 'btn soft', '重看结尾')
-    end.onclick = () => book(TALE.outro, cover, OUTRO_HEAD)
-    row.append(end)
+  let i = SEL ?? BOOKS.findIndex((b) => b.id === SAVE.last)
+  if (i < 0) i = BOOKS.findIndex((b) => TALES[b.id])
+  SEL = null; pickBook(i); showBook(i)
+  mark(); toTop()
+}
+
+// A shelf too full to show at once: bring a book into view by scrolling its shelf, not the page.
+function showBook(i) {
+  const n = $(`.bk[data-i="${i}"]`), row = n?.closest('.srow')
+  if (row) row.scrollLeft = n.offsetLeft - row.offsetLeft - (row.clientWidth - n.offsetWidth) / 2
+}
+
+// Phone, scrolling shelf: the book nearest the middle comes out. A little stickiness keeps it from
+// flicking between two neighbours.
+let cpRaf = 0
+function centrePick(row) {
+  if (!coarse()) return
+  cancelAnimationFrame(cpRaf)
+  cpRaf = requestAnimationFrame(() => {
+    const r = row.getBoundingClientRect(), mid = r.left + r.width / 2
+    let best = null, bd = 1e9, cur = 1e9
+    row.querySelectorAll('.bk').forEach((n) => {
+      const b = n.getBoundingClientRect(), d = Math.abs(b.left + b.width / 2 - mid)
+      if (+n.dataset.i === SEL) cur = d
+      if (d < bd) { bd = d; best = n }
+    })
+    if (best && +best.dataset.i !== SEL && bd + 14 < cur) pickBook(+best.dataset.i)
+  })
+}
+
+// The roots a book teaches, for the search: its card's list, and every piece of a book already written.
+function matches(b) {
+  if (!QUERY) return false
+  const words = `${b.r} ${TALES[b.id] ? Object.keys(TALES[b.id].pieces).join(' ') : ''}`.toLowerCase().split(/[^a-z]+/).filter(Boolean)
+  return words.some((w) => w === QUERY || (QUERY.length >= 3 && w.startsWith(QUERY)))
+}
+// Filters and the search only dim the books that don't match, so the shelves keep their shape.
+function mark() {
+  document.querySelectorAll('.bk').forEach((n) => {
+    const b = BOOKS[+n.dataset.i]
+    const keep = FILTER === 'all' || (FILTER === 'reading' && SAVE.books[b.id]?.started) || (FILTER === 'want' && SAVE.wants.includes(b.id))
+    const hit = matches(b)
+    n.classList.toggle('dim', !keep || (!!QUERY && !hit))
+    n.classList.toggle('match', hit && keep)
+  })
+}
+
+function pickBook(i) {
+  if (VIEW !== 'home' || (SEL === i && $('#bcard').dataset.i == i)) return
+  SEL = i; SEL_T = Date.now()
+  document.querySelectorAll('.bk').forEach((n) => n.classList.toggle('on', +n.dataset.i === i))
+  const b = BOOKS[i], L = LEVELS[b.lv], T = TALES[b.id], s = SAVE.books[b.id], want = SAVE.wants.includes(b.id)
+  const card = $('#bcard'); card.dataset.i = i
+  const go = !s?.started ? '翻开 →' : s.done.length >= T.levels.length ? '再翻开看看 →' : '接着读 →'
+  card.innerHTML = `<div class="bbig">${bcover(b)}</div><div>
+    <h2>${b.t}</h2><div class="by">${b.by}</div>
+    <div class="tags"><span class="tag ${L[2]}">${L[0]} ${L[1]}</span><span class="tag">${T ? T.levels.length + ' 关' : '制作中'}</span></div>
+    <p>${b.p}</p>
+    <div class="roots">${T ? '会学到：' : '会学到（暂定）：'}<b>${b.r}</b></div>
+    ${T ? `<button class="bgo" id="bgo">${go}</button>`
+        : `<button class="bgo" disabled>还在写</button><button class="want${want ? ' on' : ''}" id="want">${want ? '♥ 想看这本' : '♡ 想看这本'}</button>`}
+  </div>`
+  if (T) $('#bgo').onclick = () => contents(b.id, true)
+  else $('#want').onclick = () => {
+    SAVE.wants = want ? SAVE.wants.filter((x) => x !== b.id) : [...SAVE.wants, b.id]; save()
+    card.dataset.i = ''; pickBook(i); mark()
   }
+  drawProg(b)
+}
+
+// What a book holds and how much of it has been found: levels, dictionary holes, hidden words, and
+// in which level each monster is tamed.
+function stats(id) {
+  const T = TALES[id], s = SAVE.books[id] || blank()
+  const words = [...new Set(T.levels.flatMap((L) => Object.keys(allWords(L))))]
+  const tameAt = {}
+  T.levels.forEach((L, i) => L.segs.forEach((g) => [...(g.scene || []), ...(g.win || [])].forEach((st) => { if (st.tame) tameAt[st.tame.drop] = i })))
+  return { T, s, n: T.levels.length, words: words.length, found: words.filter((w) => s.found[w]).length, tameAt }
+}
+
+function drawProg(b) {
+  const box = $('#pcard')
+  if (!TALES[b.id]) {
+    box.innerHTML = `<h3>🧭 这本的探索</h3>
+      <p class="pnone">还没写好，翻不开。<br>写好后大约有 <b>8 关</b>、<b>5 个词典洞</b>，还有一群藏在故事里的词。</p>
+      <p class="plab">想先玩它？点上面的「♡ 想看这本」。</p>`
+    return
+  }
+  const { T, s, n, words, found, tameAt } = stats(b.id)
+  const holes = T.dict, got = holes.filter((h) => s.dict.includes(h.t)).length
+  const pct = Math.round(((s.done.length / n) + got / holes.length + found / words) / 3 * 100)
+  const left = []
+  if (!s.started) left.push(`还没翻开。一共 ${n} 关、${holes.length} 个词典洞、${words} 个藏着的词。`)
+  else {
+    if (s.done.length < n) {
+      const after = n - s.lv - 1
+      left.push(`接着玩第 ${s.lv + 1} 关「${T.levels[s.lv].title}」${after ? `，后面还有 ${after} 关` : '，这是最后一关'}`)
+    }
+    const next = holes.filter((h) => !s.dict.includes(h.t)).sort((x, y) => (tameAt[x.t] ?? 99) - (tameAt[y.t] ?? 99))[0]
+    if (next) left.push(`${holes.length - got} 个词典洞没补，${next.boss ? '最大的那只要到最后才收服得了' : `下一只词缀怪在第 ${tameAt[next.t] + 1} 关`}`)
+    if (found < words) left.push(`还有 ${words - found} 个词藏在故事里${s.done.length ? '，有的要回头重玩才找得到' : ''}`)
+    if (!left.length) left.push('整本书都读完了，词也全找齐了！')
+  }
+  box.innerHTML = `<h3>🧭 《${b.t}》探索进度${s.started ? `<span>${pct}%</span>` : ''}</h3>
+    <div class="pline"><em>关卡</em><div class="pdots">${T.levels.map((L, k) => `<i class="${s.done.includes(k) ? 'd' : s.started && k === s.lv ? 'n' : ''}" title="${k + 1} ${L.title}"></i>`).join('')}</div><b>${s.done.length} / ${n}</b></div>
+    <div class="pline"><em>词典洞</em><div class="pholes">${holes.map((h) => s.dict.includes(h.t) ? `<span class="phole got">${h.show}</span>` : `<span class="phole${h.boss ? ' boss' : ''}">？</span>`).join('')}</div><b>${got} / ${holes.length}</b></div>
+    <div class="pline"><em>藏着的词</em><div class="meter"><i style="width:${found / words * 100}%"></i></div><b>${found} / ${words}</b></div>
+    <p class="plab">还差</p>
+    <ul class="pleft">${left.map((x) => `<li>${x}</li>`).join('')}</ul>`
+}
+
+// ---------- A book's contents ----------
+// Opened from the shelf, the book starts shut: only its cover shows, over the right-hand page. The
+// cover swings over from the spine, and the left-hand page is printed on its back, so it lands there.
+// Each level is a line: done, the one to play next, or locked until the one before it is done.
+function contents(id, lid) {
+  useBook(id); release(); R = null; stopBook(); VIEW = 'toc'
+  SAVE.last = id
+  drawNav(); drawDictBtn(); document.title = `词根礁 · 《${TALE.title}》`
+  const b = BOOKS.find((x) => x.id === id), st = stats(id), n = TALE.levels.length
+  const open = (i) => !TALE.levels[i].soon && (i === 0 || S.done.includes(i - 1))
+  const left = `<div class="lhero">${HERO}</div><div class="lt">《${TALE.title}》</div><div class="la">${TALE.author} 著 · 词根礁改编</div>
+      <div class="lstat">词典页 ${S.dict.length} / ${TALE.dict.length} · 拼出的词 ${st.found} / ${st.words}</div>`
+  $('#game').innerHTML = `<section class="toc"><div class="spread${lid ? ' opening' : ''}">
+    <div class="rp"><h3>目录</h3>${TALE.levels.map((L, i) => {
+      const done = S.done.includes(i), now = !done && i === S.lv && open(i)
+      const tag = L.soon ? '制作中' : done ? '✓ 读过' : now ? (S.started ? '▶ 接着读' : '▶ 从这里开始') : open(i) ? '▶' : '🔒'
+      return `<button class="ch${done ? ' done' : now ? ' now' : open(i) ? '' : ' lock'}" data-i="${i}"${open(i) ? '' : ' disabled'}><span class="n">${i + 1}</span>${L.title}<span class="s">${tag}</span></button>`
+    }).join('')}</div>
+    <div class="lp">${left}<div class="lbtns" id="lbtns"></div></div>
+    ${lid ? `<div class="cv-lid">${bcover(b)}<div class="inside"><div class="lp">${left}</div></div></div>` : ''}
+  </div><div class="row center"><button class="btn soft" id="back">← 放回书架</button></div></section>`
+  document.querySelectorAll('.ch:not([disabled])').forEach((c) => (c.onclick = () => read(+c.dataset.i)))
+  $('#back').onclick = home
+  const btns = $('#lbtns')
+  if (S.introSeen) { const a = el('button', 'btn soft', '重看开头'); a.onclick = () => book(TALE.intro, () => contents(BK)); btns.append(a) }
+  if (TALE.outro && S.done.length >= n) { const a = el('button', 'btn soft', '重看结尾'); a.onclick = () => book(TALE.outro, () => contents(BK), OUTRO_HEAD); btns.append(a) }
   if (S.started) {
-    const reset = el('button', 'btn ghost', '清空进度，从头玩')
-    reset.onclick = () => { if (confirm('清空所有进度（拼出的词、词典页）？')) { localStorage.removeItem(KEY); location.reload() } }
-    row.append(reset)
+    const a = el('button', 'btn ghost', '清空这本书的进度')
+    a.onclick = () => {
+      if (!confirm(`清空《${TALE.title}》的进度（拼出的词、词典页）？`)) return
+      SAVE.books[id] = blank(); save(); contents(id)
+    }
+    btns.append(a)
   }
-  c.append(row); g.append(c)
+  if (lid) setTimeout(() => { $('.cv-lid')?.remove(); $('.spread')?.classList.remove('opening') }, 1050)
+  toTop()
+}
+
+// The first time into a book, its opening picture book plays first.
+function read(i) {
+  S.started = true; save()
+  if (S.introSeen) start(i); else book(TALE.intro, () => start(i))
 }
 
 // ---------- The opening picture book ----------
 // Pages turn by themselves after a few seconds, or sooner on a tap; Skip (or Esc) ends it at once.
-// Seen once, it no longer plays by itself; the cover offers it again.
+// Seen once, it no longer plays by itself; the book's contents page offers it again.
 const PAGE_MS = 5000, TURN_MS = 1000
 const INTRO_HEAD = { tale: '开头', h2: '翻开绘本' }, OUTRO_HEAD = { tale: '尾声', h2: '合上这本书' }
 let B = null
@@ -104,13 +323,18 @@ function stopBook() {
 function book(pages, done, head = INTRO_HEAD) {
   release(); R = null; stopBook()
   const b = B = { i: -1, busy: false, timers: [] }
-  drawLvls()
+  VIEW = head.view || 'play'; drawNav(); toTop()
   const g = $('#game')
   g.innerHTML = `
-    <div class="head"><div class="tale">${head.tale} · ${TALE.author}《${TALE.title}》</div><h2>${head.h2}</h2><p>点画面翻到下一页，右上角可以跳过。</p></div>
+    <div class="head"><div class="tale">${head.tale} · ${head.book || `${TALE.author}《${TALE.title}》`}</div><h2>${head.h2}</h2><p>点画面翻到下一页，右上角可以跳过。</p></div>
     <div class="stage book" id="book"><button class="skip" id="skip">跳过 ⏭</button></div>`
   const st = $('#book')
-  const end = () => { if (B !== b) return; stopBook(); if (pages === TALE.intro) { S.introSeen = true; save() } done() }
+  const end = () => {
+    if (B !== b) return
+    stopBook()
+    if (pages === SHELF_INTRO) { SAVE.introSeen = true; save() } else if (pages === TALE.intro) { S.introSeen = true; save() }
+    done()
+  }
   const later = (ms, f) => b.timers.push(setTimeout(() => { if (B === b) f() }, ms))
   const turn = () => {
     if (B !== b || b.busy) return
@@ -170,15 +394,14 @@ function moveItem(d, m) {
   if (m.off) m.off.split(' ').forEach((c) => d.classList.remove(c))
 }
 
-function drawLvls() {
+// While playing: back to the bookcase, or to this book's contents.
+function drawNav() {
   const box = $('#lvls'); box.innerHTML = ''
-  TALE.levels.forEach((L, i) => {
-    const open = !L.soon && (i === 0 || S.done.includes(i - 1))
-    const b = el('button', 'pill' + (R && R.i === i ? ' on' : ''), `${i + 1} · ${L.title}${L.soon ? ' · 制作中' : ''}`)
-    b.disabled = !open
-    b.onclick = () => start(i)
-    box.append(b)
-  })
+  box.hidden = VIEW !== 'play'
+  if (VIEW !== 'play') return
+  const a = el('button', 'pill', '← 书架'); a.onclick = home
+  const c = el('button', 'pill', '☰ 目录'); c.onclick = () => contents(BK)
+  box.append(a, c)
 }
 
 // ---------- The dictionary page: one hole per monster, filled as each is tamed ----------
@@ -198,7 +421,7 @@ async function start(i) {
   const L = TALE.levels[i]
   if (!L || L.soon) return
   release(); stopBook()
-  S.lv = i; save()
+  VIEW = 'play'; S.lv = i; save()
   R = { L, i, items: L.items.map((it) => ({ ...it })), bag: (L.carry || []).map((t) => ({ t, carry: true })),
         taken: new Set(), find: {}, words: {}, picked: [], seg: null, skip: false, tapWait: null, busy: true }
   const r = R
@@ -219,7 +442,7 @@ async function start(i) {
   $('#hintBtn').onclick = hint
   setBg(L.bg, true)
   if (L.fog) fx('fog')
-  drawLvls(); drawStage()
+  drawNav(); drawStage(); toTop()
   for (const seg of L.segs) {
     if (R !== r) return
     if (seg.scene) await scene(seg.scene); else if (seg.chase) await chase(seg); else await puzzle(seg)
@@ -630,7 +853,7 @@ function finish() {
   if (!S.done.includes(i)) S.done.push(i)
   S.lv = Math.min(i + 1, TALE.levels.length - 1)
   if (TALE.levels[S.lv].soon) S.lv = i
-  save(); drawLvls()
+  save()
   $('#goal').textContent = '这一关结束了。'
   $('#skip').hidden = true
   const words = Object.entries(allWords(L)), rv = L.reveal
@@ -647,8 +870,8 @@ function finish() {
   const row = el('div', 'row')
   if (words.some(([k]) => !S.found[k])) { const a = el('button', 'btn soft', '再玩一次，把词找齐'); a.onclick = () => start(i); row.append(a) }
   const next = TALE.levels[i + 1], last = !next && TALE.outro
-  const nx = el('button', 'btn', next && !next.soon ? '下一关 →' : last ? '合上这本书 →' : '后面的关卡还在做 · 回封面')
-  nx.onclick = () => (next && !next.soon ? start(i + 1) : last ? book(TALE.outro, cover, OUTRO_HEAD) : cover())
+  const nx = el('button', 'btn', next && !next.soon ? '下一关 →' : last ? '合上这本书 →' : '后面的关卡还在写 · 回目录')
+  nx.onclick = () => (next && !next.soon ? start(i + 1) : last ? book(TALE.outro, home, OUTRO_HEAD) : contents(BK))
   row.append(nx); box.append(row)
   $('#end').append(box)
   // In Coral Study's frame the page itself scrolls; the frame grows a moment later, so ask the page.
@@ -666,8 +889,26 @@ if (EMBED) {
   new ResizeObserver(tell).observe(wrap)
   tell()
 }
-$('#brand').onclick = cover
+// Keys on the bookcase: arrows move along and between shelves, Enter opens. Esc closes a book.
+document.addEventListener('keydown', (e) => {
+  if ($('#dict').open || e.target.closest?.('input')) return
+  if (VIEW === 'toc') { if (e.key === 'Escape') home(); return }
+  if (VIEW !== 'home' || SEL == null) return
+  const b = BOOKS[SEL], on = (lv) => BOOKS.map((x, i) => [x, i]).filter(([x]) => x.lv === lv).map(([, i]) => i)
+  const same = on(b.lv), k = same.indexOf(SEL)
+  let to = null
+  if (e.key === 'ArrowRight' && k < same.length - 1) to = same[k + 1]
+  else if (e.key === 'ArrowLeft' && k > 0) to = same[k - 1]
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const row = on(b.lv + (e.key === 'ArrowUp' ? 1 : -1))
+    if (row.length) to = row[Math.min(k, row.length - 1)]
+  } else if (e.key === 'Enter' && TALES[b.id] && !e.target.closest?.('button')) { e.preventDefault(); contents(b.id, true); return }
+  if (to == null) return
+  e.preventDefault(); pickBook(to); showBook(to); $(`.bk[data-i="${to}"]`)?.focus({ preventScroll: true })
+})
+$('#brand').onclick = home
 $('#dictBtn').onclick = openDict
 $('#dictClose').onclick = () => $('#dict').close()
-document.title = `${TALE.series} · 《${TALE.title}》`
-cover()
+useBook(SAVE.last && TALES[SAVE.last] ? SAVE.last : BOOKS.find((b) => TALES[b.id]).id)
+// The first visit opens on the bookcase's opening (leaving it half-way doesn't count as seen).
+if (SAVE.introSeen) home(); else book(SHELF_INTRO, () => home(true), SHELF_HEAD)

@@ -5,7 +5,8 @@
 
    Item: { id, e (emoji or SVG), x, y (% of the stage, y from the bottom), s (size, % of stage width), z, cls, hidden, label } */
 
-const TALE = {
+// Its place on the bookcase (title, colour, shelf, the line on its card) is in shelf.js, under the same id.
+TALES.mermaid = {
   series: '词根礁',
   author: '安徒生',
   title: '海的女儿',
@@ -32,79 +33,32 @@ const TALE = {
     { t: 'less', show: '-less', zh: '没有', name: '-less 怪', boss: true },
   ],
 
-  // The opening picture book: plays by itself the first time, can be skipped from the first second,
-  // and replayed from the cover. One line per page. Items as in a level, plus
+  // Its own opening, the first time the book is opened (the bookcase's opening, in shelf.js, has
+  // already shown the monsters diving into the books): the octopus follows -less into this one, and
+  // the book opens on level 1. Items as in a level, plus
   //   at: [[ms, { x, y, s, o (opacity), r (turn, deg), dur, on, off }], ...]  moves, timed from when the page shows
-  //   st: inline style for the picture (an animation delay, say)
-  // Pages 1–4 share one room, so each page starts where the last one ended. The shelf's blue book is
-  // at about x 81, y 44; the other targets are spines on the shelf (see SHELF in art.js).
-  intro: (() => {
-    const room = { bg: 'room' }
-    const coral = [
-      { id: 'c1', e: CORAL('#ff8f7a'), x: 4, y: 0, s: 14, z: 1 },
-      { id: 'c2', e: CORAL('#ffbf69'), x: 97, y: 0, s: 8, z: 1 },
-      { id: 'shelf', e: SHELF, x: 77, y: 6, s: 30, z: 1 },
-      { id: 'desk', e: DESK, x: 38, y: 0, s: 30, z: 2 },
-    ]
-    const bubbles = [[45, 30, 0], [52, 26, 1.1], [40, 28, 2.2]].map(([x, y, d], k) =>
-      ({ id: 'b' + k, e: BUBBLE, x, y, s: 1.8, z: 2, cls: 'ib-rise', st: `animation-delay:${d}s` }))
-    const fallen = { id: 'dict', e: DICT, x: 44, y: 9, s: 20, z: 3, r: -26 }
-    const spots = { mA: [26, 52], mB: [36, 70], mC: [52, 66], mD: [60, 40], less: [44, 44] }
-    const monsters = [
-      { id: 'mA', e: WIND('?'), s: 7 }, { id: 'mB', e: MONSTER('?', '#e9a23b'), s: 6 },
-      { id: 'mC', e: MONSTER('?', '#4fb08a'), s: 6 }, { id: 'mD', e: MONSTER('?', '#d36b9a'), s: 6 },
-      { id: 'less', e: MONSTER('-less', '#6d5a92'), s: 11 },
-    ]
-    const at = (m) => ({ ...m, x: spots[m.id][0], y: spots[m.id][1], z: m.id === 'less' ? 6 : 5, cls: 'bob' })
-    return [
-      { ...room, cap: '珊瑚礁深处有一间小书房，小章鱼在翻一本很老很老的词典。',
-        items: [...coral, ...bubbles,
-          { id: 'dict', e: DICT, x: 38, y: 12, s: 20, z: 3, cls: 'ib-reading' },
-          { id: 'hero', e: HERO, x: 18, y: 10, s: 11, z: 4, cls: 'bob' }] },
+  // The shelf's blue book is at about x 81, y 44 (see SHELF in art.js).
+  intro: [
+    { bg: 'room', ms: 4800, cap: '最大的那只 -less 怪，就藏在《海的女儿》里。小章鱼抱着词典页，跟了进去。',
+      items: [...ROOM, { id: 'dict', e: DICT, x: 44, y: 9, s: 20, z: 3, r: -26 },
+        { id: 'page', e: HOLEPAGE, x: 44, y: 24, s: 14, z: 4, r: -6,
+          at: [[1500, { x: 81, y: 44, s: 0.4, o: 0, dur: 1100 }]] },
+        { id: 'hero', e: HERO, x: 30, y: 24, s: 11, z: 5, cls: 'bob',
+          at: [[1650, { x: 81, y: 44, s: 0.4, o: 0, dur: 1100 }]] },
+        { id: 'glow', e: GLOW(), x: 81, y: 36, s: 12, z: 7, o: 0.35, at: [[2600, { o: 1, dur: 300 }], [3100, { o: 0, dur: 600 }]] }] },
 
-      { ...room, cap: '哎呀，词典被碰倒了！书页里的词缀跳了出来，变成一只只小怪物。',
-        items: [...coral,
-          { id: 'dict', e: DICT, x: 38, y: 12, s: 20, z: 3, at: [[350, { x: 44, y: 9, r: -26, dur: 500 }]] },
-          { id: 'hero', e: HERO, x: 18, y: 10, s: 11, z: 4, cls: 'bob', at: [[150, { x: 24, dur: 400 }], [1900, { on: 'ib-jolt' }]] },
-          ...monsters.map((m, k) => ({ ...m, x: 42, y: 16, s: 1, o: 0, z: m.id === 'less' ? 6 : 5, cls: 'bob',
-            at: [[800 + k * 180, { x: spots[m.id][0], y: spots[m.id][1], s: m.s, o: 1, dur: 700 }]] }))] },
-
-      { ...room, cap: '它们钻进了书架上的童话书。最大的那只，钻进了《海的女儿》。',
-        items: [...coral.map((c) => c.id === 'shelf' ? { ...c, at: [[4000, { on: 'ib-jolt' }]] } : c), fallen,
-          { id: 'hero', e: HERO, x: 24, y: 10, s: 11, z: 4, cls: 'bob', at: [[600, { x: 30, dur: 800 }]] },
-          ...monsters.map(at).map((m) => {
-            const dive = { mA: [300, 69, 41], mB: [700, 72, 18], mC: [1100, 88, 18], mD: [1500, 86, 41] }[m.id]
-            if (dive) return { ...m, at: [[dive[0], { x: dive[1], y: dive[2], s: 0.5, o: 0, dur: 900 }]] }
-            return { ...m, at: [[2100, { x: 64, y: 54, dur: 700 }], [3000, { x: 81, y: 44, s: 0.5, o: 0, dur: 1000 }]] }
-          }),
-          { id: 'glow', e: GLOW(), x: 81, y: 36, s: 12, z: 7, o: 0, at: [[3900, { o: 1, dur: 300 }], [4500, { o: 0.35, dur: 600 }]] }] },
-
-      { ...room, cap: '小章鱼捡起那页被挖空的词典，跟了进去。',
-        items: [...coral, fallen,
-          { id: 'page', e: HOLEPAGE, x: 54, y: 1, s: 8, z: 4, r: -12,
-            at: [[1300, { x: 52, y: 24, s: 22, r: 0, dur: 900 }], [3100, { x: 81, y: 44, s: 0.4, o: 0, dur: 1100 }]] },
-          { id: 'hero', e: HERO, x: 30, y: 10, s: 11, z: 5, cls: 'bob',
-            at: [[300, { x: 44, y: 6, dur: 900 }], [1300, { x: 33, y: 24, dur: 900 }], [3250, { x: 81, y: 44, s: 0.4, o: 0, dur: 1100 }]] },
-          { id: 'glow', e: GLOW(), x: 81, y: 36, s: 12, z: 7, o: 0.35, at: [[4200, { o: 1, dur: 300 }], [4700, { o: 0, dur: 600 }]] }] },
-
-      { bg: 'night', ms: 5600, cap: '翻开第一页，故事开始了。',
-        items: [
-          { id: 'light', e: GLOW('#fff1c2'), x: 50, y: -10, s: 70, z: 1, o: 0, at: [[900, { o: 0.9, dur: 1200 }]] },
-          { id: 'spread', e: BOOK_SPREAD('第 1 关 · 十五岁'), x: 50, y: 8, s: 30, z: 2 },
-          { id: 'cover', e: BOOK_COVER('海的女儿', '安徒生'), x: 50, y: 8, s: 30, z: 3, cls: 'ib-cover', at: [[600, { on: 'ib-open' }]] },
-          { id: 'hero', e: HERO, x: -8, y: 44, s: 7, z: 4, cls: 'bob',
-            at: [[1900, { x: 62, y: 34, s: 6, dur: 1500 }], [3600, { x: 68, y: 28, s: 0.5, o: 0, dur: 900 }]] }] },
-    ]
-  })(),
+    { bg: 'night', ms: 5600, cap: '翻开第一页，故事开始了。',
+      items: [
+        { id: 'light', e: GLOW('#fff1c2'), x: 50, y: -10, s: 70, z: 1, o: 0, at: [[900, { o: 0.9, dur: 1200 }]] },
+        { id: 'spread', e: BOOK_SPREAD('第 1 关 · 十五岁'), x: 50, y: 8, s: 30, z: 2 },
+        { id: 'cover', e: BOOK_COVER('海的女儿', '安徒生'), x: 50, y: 8, s: 30, z: 3, cls: 'ib-cover', at: [[600, { on: 'ib-open' }]] },
+        { id: 'hero', e: HERO, x: -8, y: 44, s: 7, z: 4, cls: 'bob',
+          at: [[1900, { x: 62, y: 34, s: 6, dur: 1500 }], [3600, { x: 68, y: 28, s: 0.5, o: 0, dur: 900 }]] }] },
+  ],
 
   // The closing picture book, after the last level's reveal: back in the reef study, the page made whole.
   outro: (() => {
-    const room = [
-      { id: 'c1', e: CORAL('#ff8f7a'), x: 4, y: 0, s: 14, z: 1 },
-      { id: 'c2', e: CORAL('#ffbf69'), x: 97, y: 0, s: 8, z: 1 },
-      { id: 'shelf', e: SHELF, x: 77, y: 6, s: 30, z: 1 },
-      { id: 'desk', e: DESK, x: 38, y: 0, s: 30, z: 2 },
-    ]
+    const room = ROOM
     return [
       { bg: 'room', ms: 6000, cap: '小章鱼从《海的女儿》里出来了。那页词典上的洞，全都补上了。',
         items: [...room,
