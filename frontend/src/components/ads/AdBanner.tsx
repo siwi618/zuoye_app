@@ -22,7 +22,9 @@ import './AdBanner.css'
 // 主页广告位: the banners the backend picked (at most 5, in order), one at a time. Each kind has
 // its own quick way in (Ken, 2026-12-15, fixed per kind): events sweep in on slanted blocks, or
 // swell out as rings on their day; the champion flashes in on platinum bands; notices flip in on
-// tiles. While one is up only a faint sheen moves (and the champion's trophy turns).
+// tiles; students' polls and discussions (migration 0045) come in on split-flap slats, their number
+// flipping in digit by digit. While one is up only a faint sheen moves (and the champion's trophy
+// turns).
 
 const Trophy3D = lazy(() => import('./Trophy3D'))
 const HOLD = 7000
@@ -30,7 +32,8 @@ const DAY = 86_400_000
 const RAY_WIDTHS = [46, 22, 64, 30, 18, 52, 26, 40]
 const SPARKS = [[12, 30], [118, 22], [20, 140], [128, 128], [70, 8]]
 
-type Stinger = 'slant' | 'ring' | 'plat' | 'tiles'
+type Stinger = 'slant' | 'ring' | 'plat' | 'tiles' | 'flip'
+const SLATS = 4
 
 function daysUntil(day: string, today: string): number {
   return Math.round((Date.parse(day) - Date.parse(today)) / DAY)
@@ -53,9 +56,87 @@ interface View {
   cheer: string | null // 「想去」 / 「祝贺」; null: none
   cheerIcon: string
   rays: boolean
+  soft?: string // a quiet fact beside the button (students' ads)
+  shares?: number[] // a poll's options as bare bars: the shape, never the names or numbers
+  me?: { name: string; url: string | null } // who promoted it, on the tag
+}
+
+// A number as split-flap digits (up to 3; more reads as 「1.2k」), or a word on one flap.
+function Flaps({ value, word, unit }: { value?: number; word?: string; unit: string }) {
+  const text =
+    word ?? (value! >= 1000 ? `${(value! / 1000).toFixed(value! >= 10_000 ? 0 : 1)}k` : `${value}`)
+  const one = word !== undefined || text.length > 3
+  return (
+    <>
+      <div className={one ? `adb-flaps word${text.length > 5 ? ' long' : ''}` : 'adb-flaps'}>
+        {(one ? [text] : text.split('')).map((d, k) => (
+          <b key={k} style={{ animationDelay: `${0.1 + k * 0.12}s` }}>
+            {d}
+          </b>
+        ))}
+      </div>
+      <span>{unit}</span>
+    </>
+  )
+}
+
+const beijingParts = (iso: string) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const get = (type: string) => parts.find((x) => x.type === type)?.value ?? ''
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: +get('hour'), time: `${get('hour')}:${get('minute')}` }
+}
+
+function studentView(ad: HomeAd, t: TFunction, today: string): View | null {
+  const me = ad.author ? { name: ad.author.display_name, url: ad.author.avatar_url } : undefined
+  const base = { stinger: 'flip' as const, cheer: null, cheerIcon: '', rays: false, me }
+  if (ad.kind === 'poll' && ad.poll) {
+    const poll = ad.poll
+    const left = Date.parse(poll.closes_at) - Date.now()
+    const soon = left > 0 && left <= DAY
+    const close = beijingParts(poll.closes_at)
+    const word = close.day !== today ? 'ads.tomorrow' : close.hour >= 18 ? 'ads.tonight' : 'ads.today'
+    return {
+      ...base,
+      tag: t('ads.tag.poll', { name: me?.name ?? '' }),
+      count: soon ? (
+        <Flaps word={t(word)} unit={t('ads.closesAt', { time: close.time })} />
+      ) : (
+        <Flaps value={poll.voter_count} unit={t('ads.voters', { count: poll.voter_count })} />
+      ),
+      go: t('ads.go.poll'),
+      soft: soon
+        ? t('ads.votedSoFar', { count: poll.voter_count })
+        : `${t(poll.multi ? 'ads.multi' : 'ads.single')} · ${t('ads.options', { count: poll.shares.length })}`,
+      shares: poll.shares,
+    }
+  }
+  if (ad.kind === 'discussion' && ad.discussion) {
+    const d = ad.discussion
+    return {
+      ...base,
+      tag: t('ads.tag.discussion', {
+        name: me?.name ?? '',
+        tag: t(`forumTags.${d.tag}`, { defaultValue: d.tag }),
+      }),
+      count: <Flaps value={d.replies} unit={t('ads.replies', { count: d.replies })} />,
+      go: t('ads.go.discussion'),
+      soft: t('ads.discussionStats', { likes: d.likes, views: d.views }),
+    }
+  }
+  return null
 }
 
 function view(ad: HomeAd, t: TFunction, lng: string, today: string): View {
+  const student = studentView(ad, t, today)
+  if (student) return student
   if (ad.kind === 'event' && ad.starts_on) {
     const days = daysUntil(ad.starts_on, today)
     const on = days <= 0
@@ -186,6 +267,25 @@ function stingerPieces(
         band(3, 'plat', width * 1.25, 0.16, p.base),
       ],
       swapAt: 560,
+    }
+  }
+  if (kind === 'flip') {
+    // Split-flap slats turn down over it, then on past it.
+    const h = Math.ceil(height / SLATS)
+    return {
+      pieces: Array.from({ length: SLATS }, (_, k) => (
+        <i
+          key={k}
+          className="slat"
+          style={{
+            top: k * h,
+            height: h + 1,
+            background: [p.c1, p.base, p.c2, p.base][k % 4],
+            animationDelay: `${k * 0.06}s`,
+          }}
+        />
+      )),
+      swapAt: 480,
     }
   }
   const size = Math.ceil(height / 3)
@@ -326,7 +426,8 @@ export function AdBanner({
   }
 
   const report = async () => {
-    const reason = window.prompt(t('ads.reportPrompt'))?.trim()
+    const student = ad.kind === 'poll' || ad.kind === 'discussion'
+    const reason = window.prompt(t(student ? 'ads.reportPromptStudent' : 'ads.reportPrompt'))?.trim()
     if (!reason) return
     try {
       await reportAd(ad.id, reason.slice(0, 200))
@@ -386,9 +487,23 @@ export function AdBanner({
             )}
             <div className="adb-count">{v.count}</div>
             <div className="adb-body">
-              <span className="adb-tag">{v.tag}</span>
+              <span className={v.me ? 'adb-tag with-me' : 'adb-tag'}>
+                {v.me && (
+                  <span className="adb-me">
+                    {v.me.url ? <img src={v.me.url} alt="" /> : initials(v.me.name)}
+                  </span>
+                )}
+                {v.tag}
+              </span>
               <h3 className="adb-title">{ad.title}</h3>
               <p className="adb-line">{line(ad, t)}</p>
+              {v.shares && (
+                <div className="adb-shares" aria-hidden>
+                  {v.shares.map((x, k) => (
+                    <i key={k} style={{ '--v': x } as CSSProperties} />
+                  ))}
+                </div>
+              )}
             </div>
             {champion && (
               <div className="adb-trophy" aria-hidden>
@@ -410,6 +525,7 @@ export function AdBanner({
               </div>
             )}
             <div className="adb-side">
+              {v.soft && <span className="adb-soft">{v.soft}</span>}
               {v.cheer && (
                 <button
                   type="button"
@@ -432,7 +548,7 @@ export function AdBanner({
         {champion && <div className="adb-holo" />}
         {!preview && (
           <div className="adb-corner">
-            {ad.kind === 'event' && (
+            {ad.kind !== 'champion' && ad.kind !== 'notice' && (
               <button type="button" className="flag" title={t('ads.report')} onClick={report}>
                 <Flag className="size-3" />
               </button>

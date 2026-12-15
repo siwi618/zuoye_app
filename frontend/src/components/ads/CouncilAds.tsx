@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, EyeOff, Megaphone, Undo2, X } from 'lucide-react'
+import { Check, EyeOff, Megaphone, RotateCcw, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,10 +13,12 @@ import {
   createAd,
   listCouncilAds,
   reviewAd,
+  reviewStudentAd,
   withdrawAd,
   type AdManaged,
   type AdStatus,
   type HomeAd,
+  type StudentAd,
   type SystemAdRead,
 } from '@/api/ads'
 import { COUNCIL_KEY, beijingToday, type GuideEventSummary } from '@/api/guide'
@@ -39,7 +41,16 @@ const STATUS_STYLE: Record<AdStatus, string> = {
   rejected: 'bg-secondary text-muted-foreground',
   removed: 'bg-secondary text-muted-foreground',
   withdrawn: 'bg-secondary text-muted-foreground',
+  ended: 'bg-secondary text-muted-foreground',
 }
+
+const AI_STYLE = {
+  pass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
+  reject: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300',
+  unsure: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
+  none: 'bg-secondary text-muted-foreground',
+}
+const RECENT = 8 // students' ads already decided, shown before 「显示全部」
 
 // 学生会 › 主页广告: put one of the council's events on everyone's home page, and (president and
 // vice) look at the ones waiting. ?event= picks the event (from the guide's 「投到主页」).
@@ -56,6 +67,7 @@ export function CouncilAdsSection({ events }: { events: GuideEventSummary[] | un
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">{t('ads.council.hint')}</p>
+      {data!.students !== undefined && <StudentAds ads={data!.students} />}
       <PostForm
         events={events}
         taken={
@@ -438,6 +450,166 @@ function AdRow({ ad, canReview }: { ad: AdManaged; canReview: boolean }) {
           >
             <Undo2 className="size-4" />
             {t('ads.council.withdraw')}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// 同学的申请: students promoting their own polls and discussions (migration 0045). The AI looks
+// first; anyone on the council decides the ones it wasn't sure about, takes one down, or puts back
+// one the AI turned down.
+function StudentAds({ ads }: { ads: StudentAd[] }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const waiting = ads.filter((a) => a.status === 'pending' || a.status === 'hidden')
+  const rest = ads.filter((a) => !waiting.includes(a))
+  const shown = all ? rest : rest.slice(0, RECENT)
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold">
+          {t('ads.students.title')}
+          {waiting.length > 0 && (
+            <span className="ml-2 rounded-full bg-rose-500 px-2 py-0.5 align-middle text-xs font-medium text-white">
+              {t('ads.students.waiting', { count: waiting.length })}
+            </span>
+          )}
+        </h2>
+        <p className="text-xs text-muted-foreground">{t('ads.students.hint')}</p>
+      </div>
+      {ads.length === 0 && <p className="text-sm text-muted-foreground">{t('ads.students.none')}</p>}
+      {[...waiting, ...shown].map((a) => (
+        <StudentRow key={a.id} ad={a} />
+      ))}
+      {rest.length > RECENT && (
+        <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+          {t(all ? 'ads.students.fewer' : 'ads.students.all', { count: rest.length })}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+function StudentRow({ ad }: { ad: StudentAd }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const review = useMutation({
+    mutationFn: ({ action, note }: { action: 'approve' | 'reject' | 'remove'; note?: string }) =>
+      reviewStudentAd(ad.id, action, note),
+    onSuccess: (_, v) => {
+      void queryClient.invalidateQueries({ queryKey: COUNCIL_ADS_KEY })
+      void queryClient.invalidateQueries({ queryKey: HOME_ADS_KEY })
+      void queryClient.invalidateQueries({ queryKey: COUNCIL_KEY })
+      toast.success(t(`ads.council.did.${v.action}`))
+    },
+    onError: (e: Error) => toast.error(e.message),
+  })
+  const ask = (action: 'reject' | 'remove') => {
+    const note = window.prompt(t(`ads.students.ask.${action}`))
+    if (note === null) return
+    review.mutate({ action, note: note.trim().slice(0, 200) })
+  }
+  const p = PALETTES[ad.palette]
+  const byAi = !ad.reviewed_by
+  const state = ad.live
+    ? t('ads.council.live')
+    : ad.queue_ahead !== null
+      ? t('ads.students.queued', { count: ad.queue_ahead })
+      : ad.ended && ad.status === 'approved'
+        ? t('ads.status.ended')
+        : t(`ads.status.${ad.status}`)
+  const ai = ad.ai_verdict ?? 'none'
+  return (
+    <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-border/60 bg-card p-4">
+      <span
+        className="mt-1 h-10 w-3 shrink-0 rounded-sm"
+        style={{ background: `linear-gradient(${p.c1} 0 50%, ${p.c2} 50% 65%, ${p.base} 65%)` }}
+      />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/forum/${ad.post_id}`} className="font-semibold hover:underline">
+            {ad.post_title || t('ads.students.gone')}
+          </Link>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+            {t(`ads.students.kind.${ad.kind}`)}
+          </span>
+          <span
+            className={cn(
+              'rounded-full px-2 py-0.5 text-xs font-medium',
+              ad.live ? STATUS_STYLE.approved : STATUS_STYLE[ad.ended ? 'ended' : ad.status],
+            )}
+          >
+            {state}
+          </span>
+          <span className={cn('rounded-full px-2 py-0.5 text-xs', AI_STYLE[ai])}>
+            {t(`ads.students.ai.${ai}`)}
+          </span>
+        </div>
+        <p className="text-sm">{ad.line || <span className="text-muted-foreground">{t('ads.students.noLine')}</span>}</p>
+        <p className="text-xs text-muted-foreground">
+          {t('ads.students.meta', {
+            who: ad.created_by?.display_name ?? '—',
+            days: ad.days,
+            n: ad.month_count,
+          })}
+          {ad.show_from && ` · ${ad.show_from} – ${ad.show_to}`}
+          {ad.seen > 0 &&
+            ` · ${t('ads.council.statsNotice', { seen: ad.seen, dismissed: ad.dismissed })}`}
+        </p>
+        {ad.ai_note && (
+          <p className="text-xs text-muted-foreground">{t('ads.students.aiNote', { note: ad.ai_note })}</p>
+        )}
+        {ad.reviewed_by && (
+          <p className="text-xs text-muted-foreground">
+            {ad.review_note
+              ? t('ads.council.note', { who: ad.reviewed_by.display_name, note: ad.review_note })
+              : t('ads.students.decidedBy', { who: ad.reviewed_by.display_name })}
+          </p>
+        )}
+        {ad.reports.length > 0 && (
+          <ul className="list-inside list-disc text-xs text-red-700 dark:text-red-300">
+            {ad.reports.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(ad.status === 'pending' || ad.status === 'hidden') && (
+          <Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ action: 'approve' })}>
+            <Check className="size-4" />
+            {t(ad.status === 'hidden' ? 'ads.council.restore' : 'ads.council.approve')}
+          </Button>
+        )}
+        {ad.status === 'pending' && (
+          <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => ask('reject')}>
+            <X className="size-4" />
+            {t('ads.council.reject')}
+          </Button>
+        )}
+        {ad.status === 'rejected' && byAi && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={review.isPending}
+            onClick={() => confirm(t('ads.students.overturnConfirm')) && review.mutate({ action: 'approve' })}
+          >
+            <RotateCcw className="size-4" />
+            {t('ads.students.overturn')}
+          </Button>
+        )}
+        {(ad.status === 'hidden' || (ad.status === 'approved' && !ad.ended)) && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={review.isPending}
+            onClick={() => ask('remove')}
+          >
+            <EyeOff className="size-4" />
+            {t('ads.council.remove')}
           </Button>
         )}
       </div>

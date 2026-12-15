@@ -12,6 +12,7 @@ import { KindTag } from '@/components/plaza/KindTag'
 import { MediaGallery } from '@/components/MediaGallery'
 import { CommentSection } from '@/components/comments/CommentSection'
 import { PollSection } from '@/components/poll/PollSection'
+import { PromoteButton } from '@/components/ads/PromoteButton'
 import { useAuthStore } from '@/store/auth'
 import { cn } from '@/lib/utils'
 import { findPostInLists, forumComments, patchPost, snapshotForum } from '@/lib/forumCache'
@@ -115,13 +116,17 @@ export function PostDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Link
-        to={back}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t('forum.back')}
-      </Link>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <Link
+          to={back}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          {t('forum.back')}
+        </Link>
+        {/* Only the author: put it on everyone's home page (migration 0045). */}
+        {isAuthor && <PromoteButton post={p} />}
+      </div>
 
       <article className="rounded-2xl border border-border/60 bg-card p-6 shadow-soft">
         <div className="mb-3 flex flex-wrap items-center gap-1.5">

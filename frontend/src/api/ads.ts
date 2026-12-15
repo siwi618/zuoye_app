@@ -1,10 +1,18 @@
 import { apiFetch } from './client'
 import type { CouncilPerson } from './guide'
 
-// 主页广告位 (backend routers/ads.py, migration 0044).
+// 主页广告位 (backend routers/ads.py, migrations 0044 and 0045).
 
-export type AdKind = 'event' | 'champion' | 'notice'
-export type AdStatus = 'pending' | 'approved' | 'rejected' | 'hidden' | 'removed' | 'withdrawn'
+export type AdKind = 'event' | 'champion' | 'notice' | 'poll' | 'discussion'
+// ended: a student's ad whose days are over or whose poll has closed.
+export type AdStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'hidden'
+  | 'removed'
+  | 'withdrawn'
+  | 'ended'
 export type Palette = 'festive' | 'sport' | 'coral' | 'ocean' | 'dusk' | 'platinum'
 
 export interface HomeAd {
@@ -26,6 +34,15 @@ export interface HomeAd {
   } | null
   cheers: number
   cheered: boolean
+  // Students' polls and discussions (missing from older backends).
+  author?: { display_name: string; avatar_url: string | null } | null
+  poll?: {
+    voter_count: number
+    closes_at: string
+    multi: boolean
+    shares: number[] // each option's share, in order: only the shape is drawn
+  } | null
+  discussion?: { tag: string; replies: number; likes: number; views: number } | null
 }
 
 export interface AdManaged {
@@ -65,8 +82,43 @@ export interface SystemAdRead {
   cheers: number
 }
 
+// A student's ad for one of their posts (as they see it, and the council).
+export interface StudentAd {
+  id: string
+  post_id: string
+  kind: 'poll' | 'discussion'
+  post_title: string
+  line: string
+  palette: Palette
+  days: number
+  status: AdStatus
+  ai_verdict: 'pass' | 'reject' | 'unsure' | null // null: the AI couldn't look
+  ai_note: string
+  review_note: string
+  reviewed_by: CouncilPerson | null // null with a decision: the AI decided
+  created_by: CouncilPerson | null
+  created_at: string
+  show_from: string | null
+  show_to: string | null
+  live: boolean
+  ended: boolean
+  queue_ahead: number | null // approved and waiting its turn
+  seen: number
+  dismissed: number
+  reports: string[]
+  month_count: number
+}
+
+export interface PromoteState {
+  current: StudentAd | null
+  month_left: number
+  blocked: 'poll_closed' | 'month_limit' | 'taken' | null
+  max_days: number
+}
+
 export interface CouncilAds {
   ads: AdManaged[]
+  students?: StudentAd[] // missing from older backends
   system?: SystemAdRead[] // missing from older backends
   can_review: boolean
   trusted: boolean
@@ -81,6 +133,7 @@ export interface AdCreate {
 }
 
 export const HOME_ADS_KEY = ['home-ads'] as const
+export const promoteKey = (postId: string) => ['ad-promote', postId] as const
 export const COUNCIL_ADS_KEY = ['council-ads'] as const
 
 const post = <T>(path: string, body?: unknown) =>
@@ -97,3 +150,14 @@ export const createAd = (body: AdCreate) => post<AdManaged>('/ads', body)
 export const reviewAd = (id: string, action: 'approve' | 'reject' | 'remove', note = '') =>
   post<AdManaged>(`/ads/${id}/review`, { action, note })
 export const withdrawAd = (id: string) => post<AdManaged>(`/ads/${id}/withdraw`)
+
+export const getPromote = (postId: string) => apiFetch<PromoteState>(`/ads/promote/${postId}`)
+export const promote = (body: {
+  post_id: string
+  line: string
+  palette: Exclude<Palette, 'platinum'>
+  days: number
+}) => post<StudentAd>('/ads/promote', body)
+export const reviewStudentAd = (id: string, action: 'approve' | 'reject' | 'remove', note = '') =>
+  post<StudentAd>(`/ads/student/${id}/review`, { action, note })
+export const withdrawStudentAd = (id: string) => post<StudentAd>(`/ads/student/${id}/withdraw`)
