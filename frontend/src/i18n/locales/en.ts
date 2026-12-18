@@ -157,12 +157,12 @@ export const en = {
   },
   cas: {
     title: 'CAS',
-    subtitle: "School clubs and journeys around the world: everyone's CAS work, in one place.",
-    tabs: { clubs: 'School clubs', journeys: 'Journeys', manage: 'Club admin' },
+    subtitle: "School clubs and finished projects: everyone's CAS work, in one place.",
+    tabs: { clubs: 'School clubs', projects: 'Projects', manage: 'Club admin' },
     soon: {
       clubs: 'Clubs are coming soon: presidents will recruit, promote and run their clubs here.',
-      journeys:
-        "Coming soon: planting trees in Hainan and Dunhuang, teaching in Guizhou… the school's CAS trips will be recorded here.",
+      projects:
+        'Coming soon: planting trees in Hainan and Dunhuang, teaching in Guizhou… any complete CAS project can be shown here.',
     },
     types: { C: 'C Creativity', A: 'A Activity', S: 'S Service' },
     filterAll: 'All',

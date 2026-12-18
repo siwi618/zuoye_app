@@ -19,17 +19,19 @@ import {
 } from '@/api/cas'
 import { cn } from '@/lib/utils'
 
-const TABS = ['clubs', 'journeys', 'manage'] as const
+const TABS = ['clubs', 'projects', 'manage'] as const
 
-// CAS: 校内社团 and 世界旅途 (?tab=journeys; the clubs have no parameter), and for the CAS lead
-// (migration 0036) 社团管理 (?tab=manage), where club applications are approved.
+// CAS: 校内社团 and 项目展示 (?tab=projects; once 世界旅途 at ?tab=journeys, which still lands
+// here; the clubs have no parameter), and for the CAS lead (migration 0036) 社团管理
+// (?tab=manage), where club applications are approved.
 export function Cas() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const me = useCasMe()
   const lead = !!me.data?.is_lead
   const tabs = TABS.filter((x) => x !== 'manage' || lead)
-  const tab = tabs.find((x) => x === params.get('tab')) ?? 'clubs'
+  const asked = params.get('tab') === 'journeys' ? 'projects' : params.get('tab')
+  const tab = tabs.find((x) => x === asked) ?? 'clubs'
 
   return (
     <div className="space-y-8">
@@ -75,10 +77,10 @@ export function Cas() {
       </div>
 
       {tab === 'clubs' && <ClubsSection applications={me.data?.applications ?? []} />}
-      {tab === 'journeys' && (
+      {tab === 'projects' && (
         <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-16 text-center">
-          <p className="font-medium">{t('cas.tabs.journeys')}</p>
-          <p className="text-sm text-muted-foreground">{t('cas.soon.journeys')}</p>
+          <p className="font-medium">{t('cas.tabs.projects')}</p>
+          <p className="text-sm text-muted-foreground">{t('cas.soon.projects')}</p>
         </div>
       )}
       {tab === 'manage' && lead && <ManageSection />}

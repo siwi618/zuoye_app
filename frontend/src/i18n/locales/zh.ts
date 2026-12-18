@@ -159,11 +159,11 @@ export const zh: Translations = {
   },
   cas: {
     title: 'CAS',
-    subtitle: '校内社团和世界旅途，大家的 CAS 成果都在这里。',
-    tabs: { clubs: '校内社团', journeys: '世界旅途', manage: '社团管理' },
+    subtitle: '校内社团和项目展示，大家的 CAS 成果都在这里。',
+    tabs: { clubs: '校内社团', projects: '项目展示', manage: '社团管理' },
     soon: {
       clubs: '社团即将上线：社长可以在这里招新、宣传、打理自己的社团。',
-      journeys: '即将上线：海南种树、敦煌种树、贵州支教……学校的 CAS 经历都会记在这里。',
+      projects: '即将上线：海南种树、敦煌种树、贵州支教……所有完整的 CAS 项目都可以在这里展示。',
     },
     types: { C: 'C 创意', A: 'A 活动', S: 'S 服务' },
     filterAll: '全部',
